@@ -30,7 +30,7 @@ def player_leaders(request):
     season_id = request.GET.get("season", "")
     if not sport_id.isdecimal():
         # A link from a season's standings passes only the season.
-        sport_id = str(sport_of_season(season_id) or "")
+        sport_id = str(sport_of_season(user, season_id, sports) or "")
     sport = next((s for s in sports if str(s.pk) == sport_id), None)
     sport = sport or default_sport(user, sports)
 

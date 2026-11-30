@@ -13,7 +13,7 @@ from django.db.models import Count, Max, Sum
 
 from profiles.models import PlayerProfile
 from teams.event_types import scoring_event_type
-from teams.models import EventType, Season, Sport, Team
+from teams.models import EventType, Sport, Team
 
 from .models import MatchAppearance, PlayerStat
 from .schedule import seasons_visible_to
@@ -187,12 +187,30 @@ def season_for(seasons, season_id):
     return next((s for s in seasons if s.pk == int(season_id)), None)
 
 
-def sport_of_season(season_id):
-    """The sport set on a season, for links that only pass the season."""
+def sport_of_season(user, season_id, sports):
+    """The sport a season-only link should open, or None to use the default.
+
+    A season that names a sport opens on it when the viewer can see the
+    season. A season for any sport opens on the viewer's sport when it has a
+    counted match of that sport, otherwise on the sport of its latest counted
+    match.
+    """
     if not str(season_id).isdecimal():
         return None
+    season = seasons_visible_to(user).filter(pk=season_id).first()
+    if season is None:
+        return None
+    if season.sport_id is not None:
+        return season.sport_id
+    sport_ids = [sport.pk for sport in sports]
+    matches = visible_counted_matches(user).filter(
+        season=season, home_team__sport_id__in=sport_ids
+    )
+    preferred = default_sport(user, sports)
+    if preferred is not None and matches.filter(home_team__sport=preferred).exists():
+        return preferred.pk
     return (
-        Season.objects.filter(pk=season_id, sport__isnull=False)
-        .values_list("sport_id", flat=True)
+        matches.order_by("-starts_at", "-pk")
+        .values_list("home_team__sport_id", flat=True)
         .first()
     )
