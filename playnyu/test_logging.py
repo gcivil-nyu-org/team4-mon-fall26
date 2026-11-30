@@ -62,3 +62,10 @@ class SensitiveJSONFormatterTests(SimpleTestCase):
         self.assertIn("exception", event)
         self.assertNotIn("player@nyu.edu", event["exception"])
         self.assertNotIn("signed-token", event["exception"])
+
+    def test_redacts_email_at_the_end_of_a_sentence(self):
+        event = json.loads(
+            self.formatter.format(self.make_record("Invite sent to player@nyu.edu."))
+        )
+
+        self.assertEqual(event["message"], "Invite sent to [redacted-email].")
