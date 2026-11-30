@@ -121,6 +121,22 @@ class RankingTests(LeaderboardFixtures):
         self.play({self.alex: (self.home, {self.goal: 2})})
         self.assertEqual(self.boards()["Goal"][0].per_game, 1.3)
 
+    def test_nameless_player_sorts_last_on_a_tie(self):
+        blank = make_user("blank")
+        blank.first_name = ""
+        blank.last_name = ""
+        blank.save()
+        for _ in range(MIN_GAMES_FOR_PER_GAME):
+            self.play(
+                {
+                    self.alex: (self.home, {self.goal: 1}),
+                    blank: (self.away, {self.goal: 1}),
+                }
+            )
+        rows = self.boards()["Goal"]
+        self.assertEqual([r.player for r in rows], [self.alex, blank])
+        self.assertEqual([r.rank for r in rows], [1, 1])
+
     def test_per_game_breaks_a_tie_on_total(self):
         for _ in range(3):
             self.play({self.alex: (self.home, {self.goal: 2})})
