@@ -298,6 +298,54 @@ class PageTests(LeaderboardFixtures):
         response = self.get(season=hoops_season.pk)
         self.assertEqual(response.context["sport"], self.hoops)
 
+    def _custom_season(self):
+        """An any-sport season older than Fall, so a fallback would leave it."""
+        return Season.objects.create(
+            name="City league",
+            start_date=datetime.date(2026, 8, 1),
+            state=SeasonState.OPEN,
+        )
+
+    def test_custom_season_link_uses_its_latest_counted_sport(self):
+        Roster.objects.create(team=self.home, player=self.player)
+        custom = self._custom_season()
+        hoops_home = self.make_team("Nets", self.hoops, custom)
+        hoops_away = self.make_team("Knicks", self.hoops, custom)
+        self.play({self.sam: (self.home, {self.goal: 1})})
+        self.play(
+            {self.sam: (hoops_home, {self.points: 4})},
+            season=custom,
+            home=hoops_home,
+            away=hoops_away,
+        )
+        response = self.get(season=custom.pk)
+        self.assertEqual(response.context["sport"], self.hoops)
+        self.assertEqual(response.context["season"], custom)
+
+    def test_custom_season_link_keeps_the_viewers_sport(self):
+        Roster.objects.create(team=self.home, player=self.player)
+        custom = self._custom_season()
+        soccer_home = self.make_team("City", self.soccer, custom)
+        soccer_away = self.make_team("United", self.soccer, custom)
+        hoops_home = self.make_team("Nets", self.hoops, custom)
+        hoops_away = self.make_team("Knicks", self.hoops, custom)
+        self.play({self.sam: (self.home, {self.goal: 1})})
+        self.play(
+            {self.sam: (soccer_home, {self.goal: 2})},
+            season=custom,
+            home=soccer_home,
+            away=soccer_away,
+        )
+        self.play(
+            {self.sam: (hoops_home, {self.points: 8})},
+            season=custom,
+            home=hoops_home,
+            away=hoops_away,
+        )
+        response = self.get(season=custom.pk)
+        self.assertEqual(response.context["sport"], self.soccer)
+        self.assertEqual(response.context["season"], custom)
+
     def test_no_sports_shows_the_empty_state(self):
         EventType.objects.all().delete()
         response = self.get()
@@ -317,6 +365,20 @@ class PageTests(LeaderboardFixtures):
             reverse("matches:season_standings", args=[self.season.pk])
         )
         self.assertContains(response, f"{URL}?season={self.season.pk}")
+        hoops_season = Season.objects.create(
+            name="Hoops fall",
+            start_date=datetime.date(2026, 9, 2),
+            state=SeasonState.OPEN,
+            sport=self.hoops,
+        )
+        self.make_team("Rim", self.hoops, hoops_season)
+        response = self.client.get(
+            reverse("matches:season_standings", args=[hoops_season.pk])
+        )
+        self.assertContains(
+            response,
+            f"{URL}?season={hoops_season.pk}&sport={self.hoops.pk}",
+        )
 
 
 class OptOutFormTests(LeaderboardFixtures):
