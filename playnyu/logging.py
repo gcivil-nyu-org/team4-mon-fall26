@@ -4,7 +4,7 @@ import re
 from datetime import datetime, timezone
 
 _EMAIL = re.compile(
-    r"(?<![\w.+-])[\w.+-]+@(?:[\w-]+\.)+[A-Z]{2,}(?![\w.-])", re.IGNORECASE
+    r"(?<![\w.+-])[\w.+-]+@(?:[\w-]+\.)+[A-Z]{2,}(?![\w-])", re.IGNORECASE
 )
 _AUTHORIZATION = re.compile(
     r"(?i)(?P<prefix>[\"']?\bauthorization[\"']?\s*[:=]\s*[\"']?)"
