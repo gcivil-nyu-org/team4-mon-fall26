@@ -223,14 +223,14 @@ CSRF_FAILURE_VIEW = "core.views.csrf_failure"
 
 
 # Structured logging (#165): everything goes to the console (Travis/EB read
-# stdout), at INFO by default. Each app logs under its own named logger.
+# stdout), at INFO by default. The JSON formatter also removes email addresses,
+# credentials and account-verification tokens from log messages.
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {
         "default": {
-            "format": "{levelname} {asctime} {name}: {message}",
-            "style": "{",
+            "()": "playnyu.logging.SensitiveJSONFormatter",
         },
     },
     "handlers": {
