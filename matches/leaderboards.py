@@ -137,7 +137,7 @@ def player_leaderboards(user, sport, season=None, limit=LEADERBOARD_LIMIT):
     result = []
     for event_type, entries in boards:
         entries = [e for e in entries if e["player_id"] in players]
-        entries.sort(key=lambda e: _name_key(players[e["player_id"]])[1:])
+        entries.sort(key=lambda e: _name_key(players[e["player_id"]]))
         entries.sort(key=lambda e: (-e["total"], -(e["per_game"] or 0)))
         entries = entries[:limit]
         result.append(
