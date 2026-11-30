@@ -17,6 +17,7 @@ from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 
 from playnyu.database import database_config
+from playnyu.error_tracking import initialize_sentry
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -30,6 +31,16 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: don't run with debug turned on in production!
 # Defaults to True for local development. Set DJANGO_DEBUG=False on AWS.
 DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() in ("1", "true", "yes")
+TESTING = sys.argv[1:2] == ["test"]
+
+# Error tracking is disabled when no DSN is configured (such as local
+# development and automated tests). Testing and production sites set SENTRY_DSN
+# in their environment.
+if not TESTING:
+    initialize_sentry(
+        os.environ.get("SENTRY_DSN"),
+        os.environ.get("SENTRY_ENVIRONMENT", "development" if DEBUG else "production"),
+    )
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
@@ -130,7 +141,6 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # MD5 is fast and weak. Only `manage.py test` uses it, so production,
 # runserver and other commands keep Django's default hashers.
-TESTING = sys.argv[1:2] == ["test"]
 if TESTING:
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
