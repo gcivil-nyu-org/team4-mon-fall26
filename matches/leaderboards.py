@@ -57,11 +57,15 @@ def leaderboard_seasons(user, sport):
 
 
 def _ranked(entries):
-    """Competition ranks on the total: 1, 1, 3. entries are sorted already."""
+    """Competition ranks on (total, per-game or 0): 1, 1, 3.
+
+    Name is a sort key only and does not split a rank. entries are sorted already.
+    """
     ranks, previous, rank = [], None, 0
     for position, entry in enumerate(entries, start=1):
-        if entry["total"] != previous:
-            rank, previous = position, entry["total"]
+        key = (entry["total"], entry["per_game"] or 0)
+        if key != previous:
+            rank, previous = position, key
         ranks.append(rank)
     return ranks
 

@@ -130,7 +130,19 @@ class RankingTests(LeaderboardFixtures):
         # Both have 6 goals: Alex in 3 games (2.0), Jo in 4 (1.5).
         rows = self.boards()["Goal"]
         self.assertEqual([r.player for r in rows], [self.alex, self.jo])
-        self.assertEqual([r.rank for r in rows], [1, 1])
+        self.assertEqual([r.rank for r in rows], [1, 2])
+
+    def test_same_total_and_per_game_share_a_rank(self):
+        for _ in range(MIN_GAMES_FOR_PER_GAME):
+            self.play({self.jo: (self.away, {self.goal: 2})})
+            self.play({self.sam: (self.home, {self.goal: 2})})
+        self.play({self.alex: (self.home, {self.goal: 1})})
+        # Jo and Sam: 6 goals in 3 games (2.0), ordered by name. Alex is next.
+        rows = self.boards()["Goal"]
+        self.assertEqual(
+            self.summary(rows),
+            [(1, "jo", 6, 3), (1, "sam", 6, 3), (3, "alex", 1, 1)],
+        )
 
     def test_team_is_the_latest_one(self):
         other = Team.objects.create(
