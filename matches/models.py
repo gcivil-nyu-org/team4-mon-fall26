@@ -418,3 +418,40 @@ class MatchComment(models.Model):
 
     def __str__(self):
         return f"{display_name(self.author)} on {self.match}: {self.body[:40]}"
+
+
+class MatchAvailability(models.Model):
+    """One roster player's answer to "Are you playing?" for an upcoming match."""
+
+    class Status(models.TextChoices):
+        GOING = "going", "Going"
+        MAYBE = "maybe", "Maybe"
+        NOT_GOING = "not_going", "Can't go"
+
+    match = models.ForeignKey(
+        Match, on_delete=models.CASCADE, related_name="availabilities"
+    )
+    player = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="match_availabilities",
+    )
+    # The team the player answered for: their roster team in this match.
+    team = models.ForeignKey(
+        "teams.Team", on_delete=models.CASCADE, related_name="match_availabilities"
+    )
+    status = models.CharField(max_length=10, choices=Status.choices)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "match availabilities"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match", "player"], name="unique_availability_per_match"
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f"{display_name(self.player)}: {self.get_status_display()} for {self.match}"
+        )

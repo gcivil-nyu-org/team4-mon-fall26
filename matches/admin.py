@@ -3,6 +3,7 @@ from django.contrib import admin
 from .models import (
     Match,
     MatchAppearance,
+    MatchAvailability,
     MatchComment,
     MatchPeriodScore,
     PlayerStat,
@@ -24,3 +25,9 @@ class MatchAdmin(admin.ModelAdmin):
 class MatchCommentAdmin(admin.ModelAdmin):
     list_display = ("__str__", "created_at", "is_flagged")
     list_filter = ("is_flagged",)
+
+
+@admin.register(MatchAvailability)
+class MatchAvailabilityAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "team", "status", "updated_at")
+    list_filter = ("status",)
