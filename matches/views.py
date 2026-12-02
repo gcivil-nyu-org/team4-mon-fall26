@@ -31,6 +31,7 @@ from .match_context import (
     standings_table,
     team_context,
 )
+from .availability import availability_context
 from .models import Match, lock_facilities
 from .scorekeeping import group_assigned_matches
 from .sheet_forms import MatchSheet
@@ -363,6 +364,7 @@ def match_detail(request, pk):
             "comments": match.comments.select_related("author"),
             "comment_form": comment_form,
             "can_moderate": can_moderate(user),
+            **availability_context(match, user),
             "nav_section": "schedule",
         },
     )

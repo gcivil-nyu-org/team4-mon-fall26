@@ -1,11 +1,22 @@
 from django.urls import path
 
-from . import comment_views, leaderboard_views, round_robin_views, views
+from . import (
+    availability_views,
+    comment_views,
+    leaderboard_views,
+    round_robin_views,
+    views,
+)
 
 app_name = "matches"
 
 urlpatterns = [
     path("<int:pk>/", views.match_detail, name="detail"),
+    path(
+        "<int:pk>/availability/",
+        availability_views.set_availability,
+        name="set_availability",
+    ),
     path(
         "<int:pk>/comments/<int:comment_pk>/report/",
         comment_views.comment_report,
