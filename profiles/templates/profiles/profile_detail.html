@@ -16,6 +16,8 @@
     {% endif %}
   </div>
 
+  {% load streak_tags %}{% player_streak_card player %}
+
   <div class="row row-cards">
     <div class="{% if is_owner %}col-lg-8{% else %}col-12{% endif %}">
       <div class="card mb-3">
