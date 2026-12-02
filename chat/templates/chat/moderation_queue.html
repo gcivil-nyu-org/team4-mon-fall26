@@ -20,6 +20,7 @@
               <div class="fw-medium">{{ message.author|display_name }}</div>
               <div class="small text-secondary">{{ message.conversation|chat_queue_label }} · {{ message.created_at|date:"M j, Y g:i a" }}</div>
               <div class="mt-1">{{ message.body|linebreaksbr }}</div>
+              <div class="mt-2 small"><span class="fw-medium">Report reason:</span> {{ message.report_reason|default:"No reason provided." }}</div>
             </div>
             <div class="d-flex gap-2">
               <form method="post" action="{% url 'chat:moderate' message.pk %}">
@@ -60,6 +61,7 @@
               <div class="small text-secondary text-break">{{ topic.sport_label }} · {{ topic.created_at|date:"M j, Y g:i a" }}</div>
               <div class="mt-1 text-break"><a class="fw-medium" href="{% url 'forums:detail' topic.pk %}">{{ topic.title }}</a></div>
               <div class="mt-1 text-break">{{ topic.body|truncatechars:200 }}</div>
+              <div class="mt-2 small"><span class="fw-medium">Report reason:</span> {{ topic.report_reason|default:"No reason provided." }}</div>
             </div>
             <div class="d-flex gap-2">
               <form method="post" action="{% url 'forums:moderate_topic' topic.pk %}">
@@ -99,6 +101,7 @@
               <div class="fw-medium">{{ reply.author|display_name }}</div>
               <div class="small text-secondary text-break">{{ reply.topic.sport_label }} · <a href="{% url 'forums:detail' reply.topic.pk %}">{{ reply.topic.title }}</a> · {{ reply.created_at|date:"M j, Y g:i a" }}</div>
               <div class="mt-1 text-break">{{ reply.body|truncatechars:200 }}</div>
+              <div class="mt-2 small"><span class="fw-medium">Report reason:</span> {{ reply.report_reason|default:"No reason provided." }}</div>
             </div>
             <div class="d-flex gap-2">
               <form method="post" action="{% url 'forums:moderate_reply' reply.pk %}">
@@ -138,6 +141,7 @@
               <div class="fw-medium">{{ comment.author|display_name }}</div>
               <div class="small text-secondary text-break"><a href="{% url 'matches:detail' comment.match_id %}#comments">{{ comment.match }}</a> · {{ comment.created_at|date:"M j, Y g:i a" }}</div>
               <div class="mt-1 text-break">{{ comment.body|truncatechars:200 }}</div>
+              <div class="mt-2 small"><span class="fw-medium">Report reason:</span> {{ comment.report_reason|default:"No reason provided." }}</div>
             </div>
             <div class="d-flex gap-2">
               <form method="post" action="{% url 'matches:moderate_comment' comment.pk %}">

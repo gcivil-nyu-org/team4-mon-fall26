@@ -412,6 +412,7 @@ class MatchComment(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     # Set by a user's report. A League Admin clears it in the moderation queue.
     is_flagged = models.BooleanField(default=False)
+    report_reason = models.CharField(max_length=300, blank=True, default="")
 
     class Meta:
         ordering = ["created_at", "pk"]
