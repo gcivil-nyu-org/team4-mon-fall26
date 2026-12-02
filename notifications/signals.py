@@ -32,6 +32,8 @@ score_recorded = Signal()
 Send with ``match=`` and optionally ``home_score=`` / ``away_score=``.
 In-app only; no email is sent.
 """
+captain_changed = Signal()
+"""Sent after a team captain hands the role to another roster player."""
 
 MATCH_SCORE_ATTRS = ("home_score", "away_score")
 MATCH_SCHEDULE_ATTRS = ("starts_at", "ends_at", "facility_id")
@@ -261,3 +263,12 @@ def role_changed_handler(sender, user, role, granted, actor, **kwargs):
     else:
         return
     _notify_ids({user.pk}, verb, link)
+
+
+@receiver(captain_changed, dispatch_uid="notify-captain-changed")
+def captain_changed_handler(sender, new_captain, former_captain, team, **kwargs):
+    _notify_ids(
+        {new_captain.pk},
+        f"{display_name(former_captain)} made you captain of {team}.",
+        reverse("teams:detail", args=[team.pk]),
+    )

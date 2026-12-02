@@ -16,6 +16,9 @@
     <div class="d-flex flex-wrap gap-2">
       <a class="btn btn-outline-secondary" href="{% url 'chat:thread' team.pk %}"><i aria-hidden="true" class="ti ti-messages me-1"></i>Team chat</a>
       {% if is_captain %}
+        {% if can_handoff %}
+          <a class="btn btn-outline-secondary" href="{% url 'teams:handoff_captain' team.pk %}"><i aria-hidden="true" class="ti ti-transfer me-1"></i>Transfer captaincy</a>
+        {% endif %}
         {% if not can_add %}
           <button class="btn btn-primary" type="button" disabled title="{{ team.season }} isn't accepting new players.">Roster closed</button>
         {% elif is_full %}
