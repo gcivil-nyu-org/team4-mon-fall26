@@ -34,4 +34,9 @@ urlpatterns = [
     path("leaders/", leaderboard_views.player_leaders, name="player_leaders"),
     path("standings/", views.standings_seasons, name="standings"),
     path("standings/<int:pk>/", views.season_standings, name="season_standings"),
+    path(
+        "standings/<int:pk>/power/",
+        views.season_power_rankings,
+        name="power_rankings",
+    ),
 ]

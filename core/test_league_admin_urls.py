@@ -74,6 +74,7 @@ OPEN_URLS = {
     "matches:detail",
     "matches:mine",
     "matches:player_leaders",
+    "matches:power_rankings",
     "matches:report_comment",
     "matches:schedule",
     "matches:season_schedule",
