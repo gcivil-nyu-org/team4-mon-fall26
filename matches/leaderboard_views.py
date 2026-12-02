@@ -3,6 +3,7 @@
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 
+from .compare import comparable_players, compare_players
 from .leaderboards import (
     LEADERBOARD_LIMIT,
     MIN_GAMES_FOR_PER_GAME,
@@ -52,6 +53,40 @@ def player_leaders(request):
             "boards": boards,
             "limit": LEADERBOARD_LIMIT,
             "min_games": MIN_GAMES_FOR_PER_GAME,
+            "nav_section": "schedule",
+        },
+    )
+
+
+@login_required
+def compare(request):
+    """Two players of one sport side by side. GET: sport, season, a, b."""
+    user = request.user
+    sports = list(leaderboard_sports())
+    sport_id = request.GET.get("sport", "")
+    sport = next((s for s in sports if str(s.pk) == sport_id), None)
+    sport = sport or default_sport(user, sports)
+    seasons, season, players, chosen, games, rows = [], None, [], [], [], []
+    if sport is not None:
+        seasons = list(leaderboard_seasons(user, sport))
+        season = season_for(seasons, request.GET.get("season", ""))
+        players = comparable_players(user, sport, season)
+        by_id = {str(player.pk): player for player in players}
+        chosen = [by_id.get(request.GET.get(key, "")) for key in ("a", "b")]
+        if all(chosen) and chosen[0] != chosen[1]:
+            games, rows = compare_players(user, sport, chosen, season)
+    return render(
+        request,
+        "matches/compare.html",
+        {
+            "sports": sports,
+            "sport": sport,
+            "seasons": seasons,
+            "season": season,
+            "players": players,
+            "chosen": chosen,
+            "games": games,
+            "rows": rows,
             "nav_section": "schedule",
         },
     )
