@@ -303,6 +303,10 @@ A stat card that opens its list is one link: `<a class="card card-sm card-link c
 - Short column headers (P, W, D, L, Pts) with a `title` attribute spelling them out.
 - Form guide: small `badge` squares, `bg-green` W, `bg-secondary` D, `bg-red` L.
 
+### Streaks
+
+A run that is still going, from counted matches the viewer can see (`matches/streaks.py`, `matches/_streaks.html`). One card, only when there is a run; render nothing otherwise. Each streak: `ti-*` icon in an avatar `sm` `bg-orange-lt` and a `fw-medium` sentence. Team page (`{% team_streak_card team %}`, top of `col-lg-4`): "Won N in a row" (N ≥ 2), else "Unbeaten in N" (N ≥ 3). Never show a losing run. Profile (`{% player_streak_card player %}`, above the columns): "Scored in N straight games" (N ≥ 2) and "Played N straight for {team}" for the latest team (N ≥ 3).
+
 ### Form chips
 
 The form guide as chips: `badge pn-form-chip bg-green text-white` (W), `bg-secondary` (D), `bg-red` (L).
