@@ -31,6 +31,7 @@ from .inbox import (
 from .models import Block, Conversation, ConversationMember, Message
 from .moderation import flagged_content, queue_label
 from .names import conversation_label
+from .signals import announcement_pinned
 
 PAGE_SIZE = 50
 
@@ -125,6 +126,9 @@ def conversation(request, pk):
             "older_before": older_before,
             "form": form,
             "can_post": can_post(request.user, chat),
+            "pinned": chat.pinned_message,
+            "can_pin": chat.kind == Conversation.Kind.TEAM
+            and chat.team.captain_id == request.user.pk,
         },
     )
 
@@ -145,6 +149,40 @@ def flag_message(request, pk, message_pk):
         message.is_flagged = True
         message.save(update_fields=["is_flagged"])
         django_messages.warning(request, "Message reported for League Admin review.")
+    return redirect("chat:conversation", pk=chat.pk)
+
+
+def _require_team_captain(chat, user):
+    """Only the team's captain pins and unpins in a team chat."""
+    if chat.kind != Conversation.Kind.TEAM or chat.team.captain_id != user.pk:
+        raise PermissionDenied("Only the team's captain can pin announcements.")
+
+
+@login_required
+@require_POST
+def pin_message(request, pk, message_pk):
+    chat = get_conversation_for(request.user, pk)
+    _require_team_captain(chat, request.user)
+    message = get_object_or_404(chat.messages, pk=message_pk)
+    if chat.pinned_message_id != message.pk:
+        chat.pinned_message = message
+        chat.save(update_fields=["pinned_message"])
+        announcement_pinned.send(
+            sender=Conversation, conversation=chat, by=request.user
+        )
+    django_messages.success(request, "Announcement pinned for the team.")
+    return redirect("chat:conversation", pk=chat.pk)
+
+
+@login_required
+@require_POST
+def unpin_message(request, pk):
+    chat = get_conversation_for(request.user, pk)
+    _require_team_captain(chat, request.user)
+    if chat.pinned_message_id is not None:
+        chat.pinned_message = None
+        chat.save(update_fields=["pinned_message"])
+    django_messages.success(request, "Announcement unpinned.")
     return redirect("chat:conversation", pk=chat.pk)
 
 
