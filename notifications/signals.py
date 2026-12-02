@@ -124,10 +124,10 @@ def _saved_fields(update_fields):
 
 
 @receiver(pre_save, sender=Match)
-def match_pre_save(sender, instance, **kwargs):
+def match_pre_save(sender, instance, raw=False, **kwargs):
     """Stash the stored row: post_save can no longer see what changed."""
     instance._pre_save_state = None
-    if instance.pk is None:
+    if raw or instance.pk is None:
         return
     attrs = MATCH_SCHEDULE_ATTRS + ("status",)
     if _score_values(instance) is not None:
@@ -147,7 +147,9 @@ def _changed(instance, stored, attrs, saved):
 
 
 @receiver(post_save, sender=Match)
-def match_saved(sender, instance, created, update_fields=None, **kwargs):
+def match_saved(sender, instance, created, update_fields=None, raw=False, **kwargs):
+    if raw:
+        return
     if created:
         if instance.status != Match.Status.SCHEDULED:
             return
@@ -195,8 +197,8 @@ def score_recorded_handler(sender, match=None, **kwargs):
 
 
 @receiver(post_save, sender=Roster)
-def roster_entry_added(sender, instance, created, **kwargs):
-    if not created:
+def roster_entry_added(sender, instance, created, raw=False, **kwargs):
+    if raw or not created:
         return
     ids = _team_member_ids(instance.team)
     # The signal has no actor. A captain's own roster row comes from creating
