@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import urlencode
@@ -21,6 +22,7 @@ from teams.models import Roster, Season
 from teams.season_rules import SeasonAction, SeasonState
 from teams.views import _require_league_admin
 
+from .calendar import match_calendar
 from .forms import MatchCommentForm, MatchForm, ScheduleFilterForm
 from .match_context import (
     head_to_head,
@@ -29,6 +31,7 @@ from .match_context import (
     standings_table,
     team_context,
 )
+from .availability import availability_context
 from .models import Match, lock_facilities
 from .scorekeeping import group_assigned_matches
 from .sheet_forms import MatchSheet
@@ -37,6 +40,7 @@ from .schedule import (
     SCHEDULE_PER_PAGE,
     SCHEDULE_TABS,
     annotate_schedule_rows,
+    player_schedule,
     schedule_matches,
     schedule_order,
     schedule_tab,
@@ -276,6 +280,18 @@ def recaps(request):
 
 
 @login_required
+def my_calendar(request):
+    """Download the viewer's teams' upcoming matches as an .ics file."""
+    upcoming, _ = player_schedule(request.user)
+    response = HttpResponse(
+        match_calendar(upcoming, request.get_host()),
+        content_type="text/calendar; charset=utf-8",
+    )
+    response["Content-Disposition"] = 'attachment; filename="playnyu-matches.ics"'
+    return response
+
+
+@login_required
 def match_detail(request, pk):
     """One match: score, standings movement, stats and season context.
 
@@ -366,6 +382,7 @@ def match_detail(request, pk):
             "comments": match.comments.select_related("author"),
             "comment_form": comment_form,
             "can_moderate": can_moderate(user),
+            **availability_context(match, user),
             "nav_section": "schedule",
         },
     )

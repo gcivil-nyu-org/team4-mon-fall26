@@ -1,0 +1,13 @@
+{# Current streaks, shown only while a run is going. See docs/DESIGN.md, "Streaks". #}
+{% if streaks %}
+  <div class="card mb-3" id="streaks">
+    <div class="card-body d-flex flex-wrap gap-3">
+      {% for streak in streaks %}
+        <div class="d-flex align-items-center gap-2">
+          <span class="avatar avatar-sm rounded-circle bg-orange-lt" aria-hidden="true"><i class="ti {{ streak.icon }}"></i></span>
+          <span class="fw-medium">{{ streak.text }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
