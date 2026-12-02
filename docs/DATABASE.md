@@ -25,6 +25,8 @@ Do this once for `playnyu-test`, then once for `playnyu-prod`. Set up testing an
    eb setenv DATABASE_URL='postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require' -e playnyu-test
    ```
 
+   For an existing site with SQLite data, follow the [testing cutover](#preserve-existing-testing-data) below before setting this variable.
+
    Keep the quotes, because the shell treats `?` and `&` as special characters. If you build the string yourself and the password has characters like `@`, `/`, `:` or `#`, percent-encode them. For example, `@` becomes `%40`.
 4. **Deploy.** Travis deploys when a change reaches `testing` (or `main` for production). If nothing new is waiting to deploy, run `eb deploy playnyu-test` from an up-to-date `testing` checkout so the migrations run.
 5. **Check that data survives.** Sign in, create something (a team, for example), and deploy again. It should still be there.
@@ -38,12 +40,83 @@ Never put the connection string or password in the repo, a PR, an issue or a cha
 
 ## What changes when data persists
 
-- **Old data is not copied.** The new database starts empty, and the first deploy creates the tables, accounts, sports and facilities.
+- **An empty database starts fresh.** The first deploy creates the tables, accounts, sports and facilities. To keep existing testing data, import it before switching the application over.
 - **Migrations run on real data.** Test a migration against existing rows, and plan how to fix it if it fails. Deleting the database is no longer a normal fix.
 - **Accounts:**
   - `DJANGO_SUPERUSER_*` only creates the admin on the first deploy. Changing the password variable later has no effect. Use `python manage.py changepassword` or the admin site instead.
   - `TEST_PLAYER_*` and `DEMO_USERS_PASSWORD` accounts have their password and active status reset on every deploy. Their teams and other data stay.
 - **Seed data:** `seed_league_data` only adds sports when they are missing. It creates no season: `--demo-season` and `SEED_DEMO_SEASON` are retired and do nothing. No seed command changes or deletes an existing plain "Fall 2026" season. `seed_semester_seasons` only adds this and next semester's season for each sport when they are missing; it never changes existing seasons or their divisions. A new season gets a registration close date three weeks after the semester start, or no date when that day is already past. `advance_season_states` then changes season states by date (see the README); it never changes a draft season, a season with no date, or a season with automatic state changes off. `seed_facilities` updates the seeded facilities on every deploy, so admin changes to them (for example, deactivating one) are undone at the next deploy. `seed_demo_league` (only when `SEED_DEMO_LEAGUE` is set) only adds demo teams and matches that are missing; it never changes existing teams or matches. Its rows create no notifications and no audit log rows. `seed_class_league` runs only by hand; it only adds teams, players and matches that are missing.
+
+## Preserve existing testing data
+
+Use this procedure for the existing `playnyu-test` environment. Rehearse the
+import before scheduling the final cutover with whoever can suspend writes to
+testing. You'll need SSH access to the testing instance, a separate fresh Neon
+database for testing, the PostgreSQL client, and a checkout containing the
+fixture-loading signal fixes tracked in #355.
+
+1. Pause writes to testing before the final export and keep them paused through
+   the post-cutover checks. On the testing instance, make a consistent copy
+   outside the application directory. Verify that the source file exists before
+   opening it.
+
+   ```bash
+   umask 077
+   test -f /var/app/current/db.sqlite3 &&
+     sqlite3 -readonly /var/app/current/db.sqlite3 ".backup '$HOME/playnyu-testing.sqlite3'" &&
+     sqlite3 -readonly "$HOME/playnyu-testing.sqlite3" 'PRAGMA integrity_check;'
+   ```
+
+   Expect `ok`. Keep this snapshot in restricted storage and transfer it to the
+   operator host over SSH. The snapshot and fixture contain account and session
+   data. If more than one instance took writes on SQLite, identify which data
+   needs reconciling before importing.
+
+2. In the migration checkout on the operator host, serialize the snapshot via
+   Django. Use a private directory and supply its absolute path. Keep numeric
+   keys so links and audit object IDs still refer to the same records. State
+   migrations may change the copy, so keep the original snapshot separate.
+
+   ```bash
+   umask 077
+   cp "$cutover_dir/playnyu-testing.sqlite3" "$cutover_dir/import.sqlite3"
+   DATABASE_URL="sqlite:///$cutover_dir/import.sqlite3" python manage.py migrate --noinput
+   DATABASE_URL="sqlite:///$cutover_dir/import.sqlite3" python manage.py dumpdata --all \
+     --output "$cutover_dir/testing.json"
+   ```
+
+3. Set `DATABASE_URL` only in a local operator shell using the fresh testing
+   database's direct URL. Confirm the host and database name in Neon before
+   running any commands. Build the schema. Clear the rows generated by
+   migrations so the fixture can restore the original primary keys without
+   conflicts. The flush SQL also clears application tables, so run it only on
+   this new, unused database.
+
+   ```bash
+   python manage.py migrate --noinput &&
+     python manage.py sqlflush > "$cutover_dir/empty-new-database.sql" &&
+     python manage.py dbshell -- --set ON_ERROR_STOP=1 --file "$cutover_dir/empty-new-database.sql" &&
+     python manage.py loaddata "$cutover_dir/testing.json"
+   ```
+
+4. Export the target with `python manage.py dumpdata --all` and compare the two
+   fixtures before switching the site. Check that all models have the same row
+   counts, the same primary keys, and the same field values. Sort the exported
+   records by model and primary key before comparing them. Compare many-to-many
+   memberships as sets. Investigate any mismatch before continuing.
+
+5. Set the new URL on `playnyu-test` and deploy the verified `testing` revision
+   using the setup steps above. Limit access to operators until validation
+   finishes. Check that a League Admin can sign in and that
+   teams, schedules, scores, and chat history are present. Create a test record,
+   redeploy, and verify it is still there. Resume writes when the checks pass.
+
+Keep the SQLite snapshot until the PostgreSQL cutover and the [restore drill
+(#167)](https://github.com/gcivil-nyu-org/team4-mon-fall26/issues/167) are
+verified. If cutover fails while writes are paused, retain both databases. To
+return to SQLite, restore the verified snapshot with the matching application
+version before resuming writes. Clearing `DATABASE_URL` alone may point the app
+at a new, empty SQLite file.
 
 ## Class league on Elastic Beanstalk
 

@@ -40,6 +40,8 @@
     </div>
   </div>
 
+  {% if availability_summaries %}{% include "matches/detail/_availability.html" %}{% endif %}
+
   {% if standings_table %}{% include "matches/detail/_movement.html" %}{% endif %}
 
   {% if top_performers %}{% include "matches/detail/_top_performers.html" %}{% endif %}
