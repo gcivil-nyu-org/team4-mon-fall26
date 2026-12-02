@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% load ui teams_extras %}
+{% block title %}Single-game records · PlayNYU{% endblock %}
+{% block content %}
+  <div class="page-header d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div class="min-w-0">
+      <div class="subheader">{% if season %}{{ season.name }}{% else %}All seasons{% endif %}{% if sport %} · {{ sport.name }}{% endif %}</div>
+      <h1>Single-game records</h1>
+      <div class="page-meta">The best single-game stats from matches with a final score.</div>
+    </div>
+    {% url 'matches:records' as filter_action %}
+    {% include "matches/_stat_filters.html" %}
+  </div>
+
+  <div class="card">
+    {% if boards %}
+      <div class="card-header">
+        <div><h3 class="card-title">Records</h3><div class="small text-secondary">Top {{ limit }} games for each stat</div></div>
+        <div class="card-actions"><a class="btn btn-sm btn-ghost-secondary" href="{% url 'matches:player_leaders' %}{{ other_page_query }}"><i aria-hidden="true" class="ti ti-chart-bar me-1"></i>Player leaders</a></div>
+      </div>
+      <div class="card-header">
+        <ul class="nav nav-tabs card-header-tabs flex-nowrap overflow-x-auto overflow-y-hidden text-nowrap position-relative" role="tablist" aria-label="Records by stat">
+          {% for board in boards %}
+            <li class="nav-item" role="presentation">
+              <button class="nav-link{% if forloop.first %} active{% endif %}" id="records-tab-{{ board.event_type.pk }}" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#records-stat-{{ board.event_type.pk }}" aria-controls="records-stat-{{ board.event_type.pk }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"{% if not forloop.first %} tabindex="-1"{% endif %}>{{ board.event_type.name }}</button>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div class="tab-content">
+        {% for board in boards %}
+          <div class="tab-pane{% if forloop.first %} active show{% endif %}" id="records-stat-{{ board.event_type.pk }}" role="tabpanel" aria-labelledby="records-tab-{{ board.event_type.pk }}" tabindex="0">
+            {% if board.rows %}
+              <div class="table-responsive">
+                <table class="table table-vcenter card-table">
+                  <thead>
+                    <tr>
+                      <th class="w-1">#</th>
+                      <th>Player</th>
+                      <th class="text-end">{{ board.event_type.name }}</th>
+                      <th>Match</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for row in board.rows %}
+                      {% with stat=row.stat %}
+                        <tr{% if stat.player_id == user.pk %} class="pn-row-me"{% endif %}>
+                          <td class="pn-num text-secondary">{{ row.rank }}</td>
+                          <td>
+                            <div class="d-flex align-items-center gap-2 min-w-0">
+                              {% include "components/avatar.html" with person=stat.player size="sm" %}
+                              <div class="min-w-0">
+                                {% if stat.player.is_active %}
+                                  <a class="text-reset fw-medium text-break" href="{% profile_url stat.player %}">{{ stat.player|display_name }}</a>
+                                {% else %}
+                                  <span class="fw-medium text-break">{{ stat.player|display_name }}</span>
+                                {% endif %}
+                                {% if stat.player_id == user.pk %}<span class="visually-hidden"> (you)</span>{% endif %}
+                                <div class="small text-secondary d-flex align-items-center gap-1 min-w-0">
+                                  {% include "components/team_logo.html" with team=stat.team size="xs" %}
+                                  <a class="text-reset text-truncate" href="{% url 'teams:detail' stat.team_id %}">{{ stat.team.name }}</a>
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td class="text-end pn-num fw-bold">{{ stat.value }}</td>
+                          <td>
+                            <a class="text-reset" href="{% url 'matches:detail' stat.match_id %}">vs {{ row.opponent.name }}</a>
+                            <div class="small text-secondary pn-num">{{ stat.match.starts_at|date:"M j, Y" }}</div>
+                          </td>
+                        </tr>
+                      {% endwith %}
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <div class="empty">
+                <div class="empty-icon"><i aria-hidden="true" class="ti ti-trophy"></i></div>
+                <p class="empty-title">No {{ board.event_type.name }} recorded yet</p>
+                <p class="empty-subtitle text-secondary">Records appear after a scorekeeper records a match.</p>
+              </div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+      <div class="card-footer small text-secondary">Equal values share a rank, and the earlier game comes first. Players can leave themselves off on their profile.</div>
+    {% else %}
+      <div class="empty">
+        <div class="empty-icon"><i aria-hidden="true" class="ti ti-trophy"></i></div>
+        <p class="empty-title">No stats yet</p>
+        <p class="empty-subtitle text-secondary">{% if sport %}{{ sport.name }} has no event types yet. A League Admin adds them in League setup.{% else %}A League Admin adds sports and event types in League setup.{% endif %}</p>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}
