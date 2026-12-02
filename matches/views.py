@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import urlencode
@@ -21,6 +22,7 @@ from teams.models import Roster, Season
 from teams.season_rules import SeasonAction, SeasonState
 from teams.views import _require_league_admin
 
+from .calendar import match_calendar
 from .forms import MatchCommentForm, MatchForm, ScheduleFilterForm
 from .match_context import (
     head_to_head,
@@ -37,6 +39,7 @@ from .schedule import (
     SCHEDULE_PER_PAGE,
     SCHEDULE_TABS,
     annotate_schedule_rows,
+    player_schedule,
     schedule_matches,
     schedule_order,
     schedule_tab,
@@ -255,6 +258,18 @@ def submit_score(request, pk):
         messages.error(request, "You can submit the score once the match starts.")
         return redirect("matches:mine")
     return _score_match(request, match, "my_matches", first_only=True)
+
+
+@login_required
+def my_calendar(request):
+    """Download the viewer's teams' upcoming matches as an .ics file."""
+    upcoming, _ = player_schedule(request.user)
+    response = HttpResponse(
+        match_calendar(upcoming, request.get_host()),
+        content_type="text/calendar; charset=utf-8",
+    )
+    response["Content-Disposition"] = 'attachment; filename="playnyu-matches.ics"'
+    return response
 
 
 @login_required
