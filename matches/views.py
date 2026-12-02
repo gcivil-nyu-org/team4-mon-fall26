@@ -47,6 +47,7 @@ from .schedule import (
     seasons_visible_to,
 )
 from .recaps import PAGE_SIZE as RECAP_PAGE_SIZE, recaps_for, recent_results
+from .season_awards import IRON_MIN_MATCHES, season_awards
 from .standings import compute_standings
 from .stats import (
     RESULT_ALREADY_SUBMITTED,
@@ -505,6 +506,23 @@ def standings_seasons(request):
         request,
         "matches/standings_seasons.html",
         {"seasons": seasons, "nav_section": "schedule"},
+    )
+
+
+@login_required
+def season_awards_page(request, pk):
+    """The season's awards: top teams, stat leaders and iron players."""
+    season = get_object_or_404(seasons_visible_to(request.user), pk=pk)
+    return render(
+        request,
+        "matches/season_awards.html",
+        {
+            "season": season,
+            "is_final": season.state == SeasonState.CLOSED,
+            "iron_min": IRON_MIN_MATCHES,
+            **season_awards(request.user, season),
+            "nav_section": "schedule",
+        },
     )
 
 

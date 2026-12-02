@@ -49,4 +49,5 @@ urlpatterns = [
     path("compare/", leaderboard_views.compare, name="compare"),
     path("standings/", views.standings_seasons, name="standings"),
     path("standings/<int:pk>/", views.season_standings, name="season_standings"),
+    path("standings/<int:pk>/awards/", views.season_awards_page, name="season_awards"),
 ]

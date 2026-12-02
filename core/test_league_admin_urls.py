@@ -80,6 +80,7 @@ OPEN_URLS = {
     "matches:records",
     "matches:report_comment",
     "matches:schedule",
+    "matches:season_awards",
     "matches:season_schedule",
     "matches:season_standings",
     "matches:set_availability",
