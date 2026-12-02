@@ -22,6 +22,7 @@ urlpatterns = [
         name="moderate_comment",
     ),
     path("mine/", views.my_matches, name="mine"),
+    path("calendar.ics", views.my_calendar, name="calendar"),
     path("schedule/", views.schedule, name="schedule"),
     path("schedule/<int:pk>/", views.season_schedule, name="season_schedule"),
     path("manage/", views.manage_matches, name="manage"),
