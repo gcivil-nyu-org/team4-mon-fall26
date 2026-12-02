@@ -27,6 +27,15 @@ class Conversation(models.Model):
     direct_key = models.CharField(max_length=64, null=True, blank=True, unique=True)
     title = models.CharField(max_length=80, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
+    # Team chats only: the captain's announcement, shown above the thread and
+    # on the team page. Deleting the message clears it.
+    pinned_message = models.ForeignKey(
+        "Message",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
 
     class Meta:
         constraints = [

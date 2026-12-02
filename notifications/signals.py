@@ -22,6 +22,7 @@ from django.utils.dateformat import format as date_format
 
 from accounts.role_admin import role_changed
 from accounts.roles import LEAGUE_ADMIN_ROLE, SCOREKEEPER_ROLE
+from chat.signals import announcement_pinned
 from core.names import display_name
 from matches.models import Match
 from teams.models import Roster, Team
@@ -259,3 +260,12 @@ def role_changed_handler(sender, user, role, granted, actor, **kwargs):
     else:
         return
     _notify_ids({user.pk}, verb, link)
+
+
+@receiver(announcement_pinned, dispatch_uid="notify-announcement-pinned")
+def announcement_pinned_handler(sender, conversation, by, **kwargs):
+    """Tell the team, except the captain who pinned it."""
+    team = conversation.team
+    verb = f"{display_name(by)} pinned an announcement in {team.name} chat."
+    link = reverse("chat:conversation", args=[conversation.pk])
+    _notify_ids(_team_member_ids(team) - {by.pk}, verb, link)
