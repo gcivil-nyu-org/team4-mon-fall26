@@ -46,6 +46,7 @@ from .schedule import (
     schedule_tab,
     seasons_visible_to,
 )
+from .recaps import PAGE_SIZE as RECAP_PAGE_SIZE, recaps_for, recent_results
 from .standings import compute_standings
 from .stats import (
     RESULT_ALREADY_SUBMITTED,
@@ -259,6 +260,23 @@ def submit_score(request, pk):
         messages.error(request, "You can submit the score once the match starts.")
         return redirect("matches:mine")
     return _score_match(request, match, "my_matches", first_only=True)
+
+
+@login_required
+def recaps(request):
+    """Every result the viewer can see, newest first, a page at a time."""
+    page_obj = Paginator(recent_results(request.user), RECAP_PAGE_SIZE).get_page(
+        request.GET.get("page")
+    )
+    return render(
+        request,
+        "matches/recaps.html",
+        {
+            "page_obj": page_obj,
+            "recaps": recaps_for(page_obj.object_list),
+            "nav_section": "schedule",
+        },
+    )
 
 
 @login_required
