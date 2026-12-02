@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Rate sportsmanship · PlayNYU{% endblock %}
+{% block content %}
+  <div class="page-header d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div class="min-w-0">
+      <div class="subheader">{{ match.season.name }}</div>
+      <h1>Rate sportsmanship</h1>
+      <div class="page-meta text-break">{{ match.home_team.name }} vs {{ match.away_team.name }} · <span class="pn-num">{{ match.starts_at|date:"D M j, g:i A" }}</span></div>
+    </div>
+    <a class="btn btn-ghost-secondary" href="{% url 'matches:detail' match.pk %}">Cancel</a>
+  </div>
+  <form method="post">
+    {% csrf_token %}
+    <div class="row row-cards">
+      {% for form in forms %}
+        <div class="col-md-6">
+          <div class="card">
+            <div class="card-header">{% include "components/team_link.html" with team=form.team size="sm" link=False %}</div>
+            <div class="card-body">{% include "components/form_fields.html" %}</div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="small text-secondary mt-3">Players see only each team's average, never a single rating. Leave a team on "Not rated" to clear its rating.</p>
+    <button class="btn btn-primary" type="submit">Save</button>
+  </form>
+{% endblock %}
