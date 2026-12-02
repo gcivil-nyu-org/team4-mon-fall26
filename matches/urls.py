@@ -33,6 +33,7 @@ urlpatterns = [
         name="moderate_comment",
     ),
     path("mine/", views.my_matches, name="mine"),
+    path("calendar.ics", views.my_calendar, name="calendar"),
     path("schedule/", views.schedule, name="schedule"),
     path("schedule/<int:pk>/", views.season_schedule, name="season_schedule"),
     path("manage/", views.manage_matches, name="manage"),
@@ -43,6 +44,7 @@ urlpatterns = [
     path("manage/<int:pk>/score/", views.record_score, name="score"),
     path("mine/<int:pk>/score/", views.submit_score, name="submit_score"),
     path("leaders/", leaderboard_views.player_leaders, name="player_leaders"),
+    path("records/", leaderboard_views.records, name="records"),
     path("standings/", views.standings_seasons, name="standings"),
     path("standings/<int:pk>/", views.season_standings, name="season_standings"),
 ]

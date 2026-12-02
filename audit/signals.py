@@ -68,10 +68,10 @@ def _score_text(scores):
     return "none" if None in scores else f"{scores[0]}–{scores[1]}"
 
 
-def _remember_stored_score(sender, instance, update_fields=None, **kwargs):
+def _remember_stored_score(sender, instance, update_fields=None, raw=False, **kwargs):
     """Keep the stored score, so the log can show the old and the new one."""
     instance._audit_old_score = (None, None)
-    if is_muted() or instance.pk is None:
+    if raw or is_muted() or instance.pk is None:
         return
     if update_fields is not None and not SCORE_FIELDS.intersection(update_fields):
         # This save can't change the stored score.
@@ -93,7 +93,9 @@ def _score_change(instance):
     return f"Score corrected: {_score_text(old)} to {_score_text(new)}"
 
 
-def _on_save(sender, instance, created, **kwargs):
+def _on_save(sender, instance, created, raw=False, **kwargs):
+    if raw:
+        return
     if created:
         action = AuditLog.Action.CREATED
     else:
