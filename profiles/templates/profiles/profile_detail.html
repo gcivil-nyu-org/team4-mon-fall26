@@ -46,6 +46,8 @@
         {% endif %}
       </div>
 
+      {% load awards_tags %}{% awards_summary player %}
+
       <div class="card mb-3">
         <div class="card-header"><h3 class="card-title">Season stats</h3></div>
         {% if season_stats %}

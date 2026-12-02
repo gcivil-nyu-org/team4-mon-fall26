@@ -22,6 +22,7 @@ from django.utils.dateformat import format as date_format
 
 from accounts.role_admin import role_changed
 from accounts.roles import LEAGUE_ADMIN_ROLE, SCOREKEEPER_ROLE
+from awards.grant import NOTIFY_WITHIN, awards_granted
 from core.names import display_name
 from matches.models import Match
 from teams.models import Roster, Team
@@ -261,3 +262,24 @@ def role_changed_handler(sender, user, role, granted, actor, **kwargs):
     else:
         return
     _notify_ids({user.pk}, verb, link)
+
+
+@receiver(awards_granted, dispatch_uid="notify-awards-granted")
+def awards_granted_handler(sender, awards, today, **kwargs):
+    """One notification per new badge earned in the last week."""
+    from .models import Notification
+
+    if _muted.get():
+        return
+    since = today - NOTIFY_WITHIN
+    Notification.objects.bulk_create(
+        [
+            Notification(
+                recipient_id=award.player_id,
+                verb=f"You earned the {award.badge.name} badge.",
+                link=reverse("profiles:detail", args=[award.player_id]) + "#badges",
+            )
+            for award in awards
+            if award.earned_on >= since
+        ]
+    )
