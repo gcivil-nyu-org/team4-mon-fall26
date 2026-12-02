@@ -72,6 +72,7 @@ OPEN_URLS = {
     "forums:report_reply",
     "forums:report_topic",
     "matches:calendar",
+    "matches:compare",
     "matches:detail",
     "matches:mine",
     "matches:recaps",
