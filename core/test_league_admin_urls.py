@@ -97,6 +97,7 @@ OPEN_URLS = {
     "teams:leave",
     "teams:list",
     "teams:remove_player",
+    "sportsmanship:rate",
 }
 
 GATES = ("_require_league_admin(", "can_manage_roles(")
