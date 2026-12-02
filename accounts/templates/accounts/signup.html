@@ -6,7 +6,7 @@
       <div class="card-body p-4">
         <div class="page-header mb-4">
           <h1>Sign up</h1>
-          <div class="page-meta">PlayNYU is for NYU students. We'll send a link to confirm your email.</div>
+          <div class="page-meta">Start with your NYU email. We'll send a link to finish setting up your account.</div>
         </div>
         {% if form.errors %}
           <div class="alert alert-danger" role="alert">Your account was not created. Fix the errors below and submit again.</div>
@@ -14,7 +14,7 @@
         <form method="post" novalidate>
           {% csrf_token %}
           {% include "components/form_fields.html" %}
-          <button class="btn btn-primary w-100" type="submit">Sign up</button>
+          <button class="btn btn-primary w-100" type="submit">Continue</button>
         </form>
       </div>
     </div>
