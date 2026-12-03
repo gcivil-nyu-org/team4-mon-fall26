@@ -100,6 +100,7 @@ OPEN_URLS = {
     "teams:directory",
     "teams:disband",
     "teams:free_agent_pool",
+    "teams:handoff_captain",
     "teams:leave",
     "teams:list",
     "teams:remove_player",
