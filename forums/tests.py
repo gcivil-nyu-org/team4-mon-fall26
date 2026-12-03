@@ -475,30 +475,36 @@ class ReportTests(TestCase):
 
     def test_signed_in_user_reports_a_topic(self):
         self.client.force_login(self.user)
-        response = self.client.post(self.topic_url, follow=True)
+        response = self.client.post(
+            self.topic_url, {"reason": "This topic contains spam."}, follow=True
+        )
         self.assertRedirects(response, self.detail_url)
         self.assertContains(response, "Topic reported for League Admin review.")
         self.topic.refresh_from_db()
         self.reply.refresh_from_db()
         self.assertTrue(self.topic.is_flagged)
+        self.assertEqual(self.topic.report_reason, "This topic contains spam.")
         self.assertFalse(self.reply.is_flagged)
 
     def test_signed_in_user_reports_a_reply(self):
         self.client.force_login(self.user)
-        response = self.client.post(self.reply_url, follow=True)
+        response = self.client.post(
+            self.reply_url, {"reason": "This reply contains abuse."}, follow=True
+        )
         self.assertRedirects(response, self.detail_url)
         self.assertContains(response, "Reply reported for League Admin review.")
         self.topic.refresh_from_db()
         self.reply.refresh_from_db()
         self.assertTrue(self.reply.is_flagged)
+        self.assertEqual(self.reply.report_reason, "This reply contains abuse.")
         self.assertFalse(self.topic.is_flagged)
 
     def test_report_does_not_bump_the_topic(self):
         old = timezone.now() - timedelta(days=3)
         Topic.objects.filter(pk=self.topic.pk).update(last_activity_at=old)
         self.client.force_login(self.user)
-        self.client.post(self.topic_url)
-        self.client.post(self.reply_url)
+        self.client.post(self.topic_url, {"reason": "Please review this topic."})
+        self.client.post(self.reply_url, {"reason": "Please review this reply."})
         self.topic.refresh_from_db()
         self.assertEqual(self.topic.last_activity_at, old)
 
@@ -506,7 +512,7 @@ class ReportTests(TestCase):
         self.client.force_login(self.user)
         for url in (self.topic_url, self.reply_url):
             with self.subTest(url=url):
-                self.client.post(url)
+                self.client.post(url, {"reason": "Please review this content."})
                 self.assertRedirects(self.client.post(url), self.detail_url)
         self.topic.refresh_from_db()
         self.reply.refresh_from_db()
@@ -529,15 +535,14 @@ class ReportTests(TestCase):
         self.assertNotContains(response, self.topic_url)
         self.assertNotContains(response, self.reply_url)
 
-    def test_report_forms_ask_to_confirm(self):
+    def test_report_page_asks_for_a_reason(self):
         self.client.force_login(self.user)
-        response = self.client.get(self.detail_url)
+        response = self.client.get(self.topic_url)
+        self.assertContains(response, 'name="reason"')
         self.assertContains(
-            response, "return confirm('Report this topic to League Admins?')"
+            response, "Briefly explain what League Admins should review."
         )
-        self.assertContains(
-            response, "return confirm('Report this reply to League Admins?')"
-        )
+        self.assertContains(response, "Submit report")
 
     def test_anonymous_cannot_report(self):
         for url in (self.topic_url, self.reply_url):
@@ -548,10 +553,12 @@ class ReportTests(TestCase):
         self.assertFalse(Topic.objects.get(pk=self.topic.pk).is_flagged)
         self.assertFalse(Reply.objects.get(pk=self.reply.pk).is_flagged)
 
-    def test_report_needs_post(self):
+    def test_report_requires_a_reason(self):
         self.client.force_login(self.user)
-        self.assertEqual(self.client.get(self.topic_url).status_code, 405)
-        self.assertEqual(self.client.get(self.reply_url).status_code, 405)
+        self.assertEqual(self.client.get(self.topic_url).status_code, 200)
+        response = self.client.post(self.topic_url, {"reason": "   "})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors["reason"])
         self.assertFalse(Topic.objects.get(pk=self.topic.pk).is_flagged)
         self.assertFalse(Reply.objects.get(pk=self.reply.pk).is_flagged)
 
@@ -611,9 +618,18 @@ class ModerationQueueTests(TestCase):
         )
         self.assertContains(response, self.topic_url, count=2)
         self.assertContains(response, self.reply_url, count=2)
+        self.assertContains(response, "No reason provided.", count=2)
         # Flagged chat messages keep their own section beside the forum ones.
         self.assertContains(response, "No flagged messages")
         self.assertNotContains(response, "btn-primary")
+
+    def test_queue_shows_report_reasons(self):
+        Topic.objects.filter(pk=self.topic.pk).update(report_reason="Topic reason")
+        Reply.objects.filter(pk=self.reply.pk).update(report_reason="Reply reason")
+        self.client.force_login(self.admin)
+        response = self.client.get(self.queue_url)
+        self.assertContains(response, "Topic reason")
+        self.assertContains(response, "Reply reason")
 
     def test_queue_shows_an_excerpt_of_a_long_post(self):
         Topic.objects.filter(pk=self.topic.pk).update(body="t" * 500)
@@ -648,22 +664,26 @@ class ModerationQueueTests(TestCase):
         self.assertEqual(self.client.get(self.queue_url).status_code, 403)
 
     def test_admin_dismisses_a_topic_report(self):
+        Topic.objects.filter(pk=self.topic.pk).update(report_reason="Spam")
         self.client.force_login(self.admin)
         response = self.client.post(self.topic_url, {"action": "dismiss"}, follow=True)
         self.assertRedirects(response, self.queue_url)
         self.assertContains(response, "Report dismissed.")
         self.assertNotContains(response, "Flagged topic")
         self.assertFalse(Topic.objects.get(pk=self.topic.pk).is_flagged)
+        self.assertEqual(Topic.objects.get(pk=self.topic.pk).report_reason, "")
         self.assertTrue(Reply.objects.get(pk=self.reply.pk).is_flagged)
         self.assertFalse(AuditLog.objects.filter(object_type="Topic").exists())
 
     def test_admin_dismisses_a_reply_report(self):
         old = timezone.now() - timedelta(days=3)
         Topic.objects.filter(pk=self.clean_topic.pk).update(last_activity_at=old)
+        Reply.objects.filter(pk=self.reply.pk).update(report_reason="Abuse")
         self.client.force_login(self.admin)
         response = self.client.post(self.reply_url, {"action": "dismiss"})
         self.assertRedirects(response, self.queue_url)
         self.assertFalse(Reply.objects.get(pk=self.reply.pk).is_flagged)
+        self.assertEqual(Reply.objects.get(pk=self.reply.pk).report_reason, "")
         self.assertTrue(Topic.objects.get(pk=self.topic.pk).is_flagged)
         self.clean_topic.refresh_from_db()
         self.assertEqual(self.clean_topic.last_activity_at, old)

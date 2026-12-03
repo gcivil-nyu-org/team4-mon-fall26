@@ -161,6 +161,7 @@ class Message(models.Model):
     body = models.CharField(max_length=MAX_BODY_LENGTH)
     created_at = models.DateTimeField(auto_now_add=True)
     is_flagged = models.BooleanField(default=False)
+    report_reason = models.CharField(max_length=300, blank=True, default="")
 
     class Meta:
         ordering = ["created_at", "pk"]

@@ -3,13 +3,14 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_POST
+from django.urls import reverse
+from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts.roles import LEAGUE_ADMIN_ROLE, has_role
 from audit.models import AuditLog
 from teams.models import Sport
 
-from .forms import ReplyForm, TopicForm
+from .forms import ReplyForm, ReportReasonForm, TopicForm
 from .models import Reply, Topic
 from .selectors import topics_with_reply_counts
 
@@ -43,7 +44,7 @@ def _delete_post(request, instance):
     instance.delete()
 
 
-def _report(request, instance, label):
+def _report(request, instance, label, reason):
     """Flag a post for review. A second report changes nothing.
 
     Authors can't report their own posts.
@@ -53,8 +54,36 @@ def _report(request, instance, label):
         return
     if not instance.is_flagged:
         instance.is_flagged = True
-        instance.save(update_fields=["is_flagged"])
+        instance.report_reason = reason
+        instance.save(update_fields=["is_flagged", "report_reason"])
     messages.success(request, f"{label} reported for League Admin review.")
+
+
+def _report_form(request, instance, label, return_url):
+    if instance.author_id == request.user.pk:
+        messages.error(request, "You can't report your own post.")
+        return redirect(return_url)
+    if instance.is_flagged:
+        messages.info(request, f"This {label.lower()} is already reported.")
+        return redirect(return_url)
+
+    form = ReportReasonForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        _report(request, instance, label, form.cleaned_data["reason"])
+        return redirect(return_url)
+
+    return render(
+        request,
+        "reports/report.html",
+        {
+            "form": form,
+            "content_type": label.lower(),
+            "content_author": instance.author,
+            "content_title": getattr(instance, "title", ""),
+            "content_body": instance.body,
+            "cancel_url": return_url,
+        },
+    )
 
 
 def _moderate(request, instance, label):
@@ -62,7 +91,8 @@ def _moderate(request, instance, label):
     action = request.POST.get("action")
     if action == "dismiss":
         instance.is_flagged = False
-        instance.save(update_fields=["is_flagged"])
+        instance.report_reason = ""
+        instance.save(update_fields=["is_flagged", "report_reason"])
         messages.success(request, "Report dismissed.")
     elif action == "delete":
         _delete_post(request, instance)
@@ -160,20 +190,21 @@ def reply_delete(request, pk, reply_pk):
 
 
 @login_required
-@require_POST
+@require_http_methods(["GET", "POST"])
 def topic_report(request, pk):
     topic = get_object_or_404(Topic, pk=pk)
-    _report(request, topic, "Topic")
-    return redirect("forums:detail", pk=topic.pk)
+    return _report_form(
+        request, topic, "Topic", reverse("forums:detail", args=[topic.pk])
+    )
 
 
 @login_required
-@require_POST
+@require_http_methods(["GET", "POST"])
 def reply_report(request, pk, reply_pk):
     topic = get_object_or_404(Topic, pk=pk)
     reply = get_object_or_404(topic.replies, pk=reply_pk)
-    _report(request, reply, "Reply")
-    return redirect("forums:detail", pk=topic.pk)
+    return_url = reverse("forums:detail", args=[topic.pk])
+    return _report_form(request, reply, "Reply", return_url)
 
 
 @login_required

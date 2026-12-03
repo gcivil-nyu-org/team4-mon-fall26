@@ -92,18 +92,20 @@ class InboxTests(TestCase):
         message.refresh_from_db()
         self.assertFalse(message.is_flagged)
 
-    def test_any_member_can_report(self):
+    def test_any_member_can_report_with_a_reason(self):
         self.client.force_login(self.user)
         message = post_message(self.team.conversation, self.mate, body="flag me")
         self.assertRedirects(
             self.client.post(
-                reverse("chat:flag", args=[self.team.conversation.pk, message.pk])
+                reverse("chat:flag", args=[self.team.conversation.pk, message.pk]),
+                {"reason": "This message is abusive."},
             ),
             thread_url(self.team.conversation),
             fetch_redirect_response=False,
         )
         message.refresh_from_db()
         self.assertTrue(message.is_flagged)
+        self.assertEqual(message.report_reason, "This message is abusive.")
 
     def test_shows_latest_50_and_older_link(self):
         for index in range(55):
@@ -177,13 +179,14 @@ class InboxTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(inbox.unread_total(self.user), 1)
 
-    def test_flag_get_returns_405(self):
+    def test_flag_get_shows_reason_form(self):
         message = post_message(self.team.conversation, self.mate, body="hi")
         self.client.force_login(self.user)
         response = self.client.get(
             reverse("chat:flag", args=[self.team.conversation.pk, message.pk])
         )
-        self.assertEqual(response.status_code, 405)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="reason"')
 
     def test_get_creates_marker(self):
         before = timezone.now()
