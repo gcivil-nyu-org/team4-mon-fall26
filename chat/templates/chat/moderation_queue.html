@@ -28,10 +28,10 @@
                 <input type="hidden" name="action" value="dismiss">
                 <button class="btn btn-sm btn-outline-secondary" type="submit">Dismiss</button>
               </form>
-              <form method="post" action="{% url 'chat:moderate' message.pk %}" onsubmit="return confirm('Delete this message?');">
+              <form method="post" action="{% url 'chat:moderate' message.pk %}" onsubmit="return confirm('Hide this message from everyone?');">
                 {% csrf_token %}
-                <input type="hidden" name="action" value="delete">
-                <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+                <input type="hidden" name="action" value="hide">
+                <button class="btn btn-sm btn-outline-danger" type="submit">Hide message</button>
               </form>
             </div>
           </div>

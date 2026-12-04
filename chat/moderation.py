@@ -10,7 +10,7 @@ from .names import conversation_label
 def flagged_messages():
     """Reported chat messages for the moderation queue."""
     return (
-        Message.objects.filter(is_flagged=True)
+        Message.objects.filter(is_flagged=True, is_hidden=False)
         .select_related("conversation__team", "author")
         .prefetch_related("conversation__memberships__user")
     )

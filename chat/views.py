@@ -141,7 +141,7 @@ def _int_or_none(value):
 @require_http_methods(["GET", "POST"])
 def flag_message(request, pk, message_pk):
     chat = get_conversation_for(request.user, pk)
-    message = get_object_or_404(chat.messages, pk=message_pk)
+    message = get_object_or_404(chat.messages, pk=message_pk, is_hidden=False)
     return_url = reverse("chat:conversation", args=[chat.pk])
     return _report_form(request, message, "Message", return_url)
 
@@ -314,7 +314,9 @@ def moderate_message(request, message_pk):
     _require_league_admin(request.user)
     # Only reported messages. Admins get no access to unreported chats.
     message = get_object_or_404(
-        Message.objects.filter(is_flagged=True).select_related("conversation__team"),
+        Message.objects.filter(is_flagged=True, is_hidden=False).select_related(
+            "conversation__team"
+        ),
         pk=message_pk,
     )
     label = queue_label(message.conversation)
@@ -324,10 +326,13 @@ def moderate_message(request, message_pk):
         message.report_reason = ""
         message.save(update_fields=["is_flagged", "report_reason"])
         django_messages.success(request, "Report dismissed.")
-    elif action == "delete":
-        message.delete()
-        django_messages.success(request, f"Message deleted from {label}.")
+    elif action == "hide":
+        message.is_hidden = True
+        message.is_flagged = False
+        message.report_reason = ""
+        message.save(update_fields=["is_hidden", "is_flagged", "report_reason"])
+        django_messages.success(request, f"Message hidden from {label}.")
     else:
-        django_messages.error(request, "Choose dismiss or delete.")
+        django_messages.error(request, "Choose dismiss or hide.")
         return redirect("chat:moderation_queue")
     return redirect("chat:moderation_queue")
