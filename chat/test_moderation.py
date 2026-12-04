@@ -37,7 +37,7 @@ class ModerationQueueTests(TestCase):
 
     def test_non_admin_cannot_moderate(self):
         self.client.force_login(self.captain)
-        response = self.client.post(self.moderate_url(), {"action": "delete"})
+        response = self.client.post(self.moderate_url(), {"action": "hide"})
         self.assertEqual(response.status_code, 403)
         self.assertTrue(Message.objects.filter(pk=self.flagged.pk).exists())
 
@@ -56,11 +56,14 @@ class ModerationQueueTests(TestCase):
         self.assertFalse(message.is_flagged)
         self.assertEqual(message.report_reason, "")
 
-    def test_admin_delete_removes_message(self):
+    def test_admin_hide_preserves_message_and_removes_it_from_queue(self):
         self.client.force_login(self.admin)
-        response = self.client.post(self.moderate_url(), {"action": "delete"})
+        response = self.client.post(self.moderate_url(), {"action": "hide"})
         self.assertRedirects(response, self.queue_url())
-        self.assertFalse(Message.objects.filter(pk=self.flagged.pk).exists())
+        message = Message.objects.get(pk=self.flagged.pk)
+        self.assertTrue(message.is_hidden)
+        self.assertFalse(message.is_flagged)
+        self.assertFalse(Message.objects.filter(is_flagged=True).exists())
         self.assertTrue(Message.objects.filter(pk=self.clean.pk).exists())
 
     def test_empty_queue_state(self):
@@ -103,18 +106,62 @@ class ModerationLabelTests(TestCase):
         response = self.client.get(self.queue_url)
         self.assertContains(response, "Group: Pickup crew")
 
-    def test_admin_delete_direct_message(self):
+    def test_admin_hides_direct_message_without_deleting_it(self):
         friend = make_user("bea", first_name="Bea")
         direct = make_direct(self.captain, friend)
-        flagged = post_message(direct, friend, body="Bad dm", is_flagged=True)
+        flagged = post_message(
+            direct,
+            friend,
+            body="Bad dm",
+            is_flagged=True,
+            report_reason="Threatening message",
+        )
         self.client.force_login(self.admin)
         response = self.client.post(
             reverse("chat:moderate", args=[flagged.pk]),
-            {"action": "delete"},
+            {"action": "hide"},
             follow=True,
         )
-        self.assertContains(response, "Message deleted from Direct message.")
-        self.assertFalse(Message.objects.filter(pk=flagged.pk).exists())
+        self.assertContains(response, "Message hidden from Direct message.")
+        flagged.refresh_from_db()
+        self.assertTrue(Message.objects.filter(pk=flagged.pk).exists())
+        self.assertTrue(flagged.is_hidden)
+        self.assertFalse(flagged.is_flagged)
+        self.assertEqual(flagged.report_reason, "")
+
+    def test_hidden_message_is_a_placeholder_in_thread_and_inbox(self):
+        friend = make_user("bea", first_name="Bea")
+        direct = make_direct(self.captain, friend)
+        flagged = post_message(direct, friend, body="Secret body", is_flagged=True)
+        self.client.force_login(self.admin)
+        self.client.post(
+            reverse("chat:moderate", args=[flagged.pk]), {"action": "hide"}
+        )
+
+        self.client.force_login(self.captain)
+        thread = self.client.get(reverse("chat:conversation", args=[direct.pk]))
+        self.assertContains(thread, "Removed by a League Admin")
+        self.assertNotContains(thread, "Secret body")
+        self.assertNotContains(thread, 'class="fw-medium">Bea</div>')
+        self.assertNotContains(thread, "Report</a>")
+
+        inbox = self.client.get(reverse("chat:inbox"))
+        self.assertContains(inbox, "Removed by a League Admin")
+        self.assertNotContains(inbox, "Secret body")
+        self.assertNotContains(inbox, "Bea:")
+
+    def test_hidden_message_cannot_be_reported_again(self):
+        friend = make_user("bea", first_name="Bea")
+        direct = make_direct(self.captain, friend)
+        flagged = post_message(direct, friend, body="Secret body", is_flagged=True)
+        self.client.force_login(self.admin)
+        self.client.post(
+            reverse("chat:moderate", args=[flagged.pk]), {"action": "hide"}
+        )
+
+        self.client.force_login(self.captain)
+        response = self.client.get(reverse("chat:flag", args=[direct.pk, flagged.pk]))
+        self.assertEqual(response.status_code, 404)
 
     def test_admin_cannot_open_unreported_direct_chat(self):
         friend = make_user("bea")
@@ -152,8 +199,8 @@ class ModerationOnlyReportedTests(TestCase):
             reverse("chat:moderate", args=[self.private.pk]), {"action": action}
         )
 
-    def test_delete_unreported_direct_message_is_404(self):
-        self.assertEqual(self.moderate("delete").status_code, 404)
+    def test_hide_unreported_direct_message_is_404(self):
+        self.assertEqual(self.moderate("hide").status_code, 404)
         self.assertTrue(Message.objects.filter(pk=self.private.pk).exists())
 
     def test_dismiss_unreported_direct_message_is_404(self):
