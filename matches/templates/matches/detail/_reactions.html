@@ -1,0 +1,20 @@
+<section class="card mb-3" id="reactions" aria-labelledby="reactions-title">
+  <div class="card-header">
+    <h2 class="card-title" id="reactions-title">Reactions</h2>
+  </div>
+  <div class="card-body d-flex flex-wrap gap-2">
+    {% for reaction in reaction_summary %}
+      <form method="post" action="{% url 'matches:toggle_reaction' match.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-outline-secondary{% if reaction.selected %} active{% endif %}"
+                type="submit" name="kind" value="{{ reaction.kind }}"
+                aria-pressed="{{ reaction.selected|yesno:'true,false' }}">
+          {% if reaction.kind == "cheer" %}<i class="ti ti-mood-happy" aria-hidden="true"></i>
+          {% elif reaction.kind == "great_play" %}<i class="ti ti-star" aria-hidden="true"></i>
+          {% else %}<i class="ti ti-run" aria-hidden="true"></i>{% endif %}
+          {{ reaction.label }} <span class="pn-num">{{ reaction.count }}</span>
+        </button>
+      </form>
+    {% endfor %}
+  </div>
+</section>
