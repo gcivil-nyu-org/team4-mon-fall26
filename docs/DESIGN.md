@@ -480,6 +480,8 @@ A page with a map puts `{% include "components/map_styles.html" %}` in `{% block
 | **Chat inbox** | Page header (`h1` "Chat", "Start a chat" action) → `row`: `col-lg-4 pn-chat-list` conversation list, `col-lg-8 pn-chat-thread` thread pane. The pane shows the label, one meta line, Refresh (`#latest`) and Team page (team chats) links, messages in `.pn-chat-messages` (newest last, `id="latest"`), an "Older messages" pager, and the composer (or "You can't message this person."). On a phone only one pane shows: the list hides on a conversation page, the thread hides on the inbox, and a d-lg-none "All chats" link goes back. One primary button in view: the Send action on a conversation page, the "Start a chat" action on the other inbox pages. |
 | **Auth (sign up, log in, verify, claim a placeholder)** | `pn-auth` card: page header, form, full-width primary button; one secondary link below the card |
 
+Match pages also show a **Reactions** card directly after the scoreboard for completed, non-cancelled matches. It has three `btn-outline-secondary` POST controls (Cheer, Great play, Hustle), visible counts, and `aria-pressed` state; it never lists reactor identities.
+
 ### Home / dashboard panels
 
 `core/templates/core/dashboard.html` is the layout only. It holds the page header, the stat row, the main column and the rail.

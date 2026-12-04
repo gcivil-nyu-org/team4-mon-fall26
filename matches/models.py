@@ -421,6 +421,37 @@ class MatchComment(models.Model):
         return f"{display_name(self.author)} on {self.match}: {self.body[:40]}"
 
 
+class MatchReaction(models.Model):
+    """A viewer's quick reaction to a completed match."""
+
+    class Kind(models.TextChoices):
+        CHEER = "cheer", "Cheer"
+        GREAT_PLAY = "great_play", "Great play"
+        HUSTLE = "hustle", "Hustle"
+
+    match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="reactions")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="match_reactions",
+    )
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match", "user", "kind"], name="unique_match_reaction"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["cheer", "great_play", "hustle"]),
+                name="match_reaction_kind_valid",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} on {self.match}"
+
+
 class MatchAvailability(models.Model):
     """One roster player's answer to "Are you playing?" for an upcoming match."""
 

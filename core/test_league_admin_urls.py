@@ -86,6 +86,7 @@ OPEN_URLS = {
     "matches:set_availability",
     "matches:standings",
     "matches:submit_score",
+    "matches:toggle_reaction",
     "notifications:list",
     "notifications:mark_all_read",
     "notifications:mark_read",

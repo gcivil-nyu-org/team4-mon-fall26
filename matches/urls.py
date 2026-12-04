@@ -4,6 +4,7 @@ from . import (
     availability_views,
     comment_views,
     leaderboard_views,
+    reaction_views,
     round_robin_views,
     views,
 )
@@ -12,6 +13,7 @@ app_name = "matches"
 
 urlpatterns = [
     path("<int:pk>/", views.match_detail, name="detail"),
+    path("<int:pk>/reactions/", reaction_views.toggle_reaction, name="toggle_reaction"),
     path(
         "<int:pk>/availability/",
         availability_views.set_availability,
