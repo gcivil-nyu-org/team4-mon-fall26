@@ -16,6 +16,9 @@
     <div class="d-flex flex-wrap gap-2">
       <a class="btn btn-outline-secondary" href="{% url 'chat:thread' team.pk %}"><i aria-hidden="true" class="ti ti-messages me-1"></i>Team chat</a>
       {% if is_captain %}
+        {% if can_handoff %}
+          <a class="btn btn-outline-secondary" href="{% url 'teams:handoff_captain' team.pk %}"><i aria-hidden="true" class="ti ti-transfer me-1"></i>Transfer captaincy</a>
+        {% endif %}
         {% if not can_add %}
           <button class="btn btn-primary" type="button" disabled title="{{ team.season }} isn't accepting new players.">Roster closed</button>
         {% elif is_full %}
@@ -146,6 +149,7 @@
     </div>
 
     <div class="col-lg-4">
+      {% load streak_tags %}{% team_streak_card team %}
       <div class="card mb-3">
         <div class="card-header"><h3 class="card-title">Team info</h3></div>
         <div class="card-body">
@@ -155,6 +159,7 @@
             <dt class="col-5 fw-normal text-secondary">Division</dt><dd class="col-7">{{ team.division.name|default:"None" }}</dd>
             <dt class="col-5 fw-normal text-secondary">Record</dt><dd class="col-7 pn-num">{% if standing and standing.row.played %}{{ standing.row.won }}–{{ standing.row.drawn }}–{{ standing.row.lost }} · {{ standing.row.points }} pts{% else %}–{% endif %}</dd>
             <dt class="col-5 fw-normal text-secondary">Position</dt><dd class="col-7 pn-num">{% if standing %}{{ standing.position|ordinal }} of {{ standing.of }}{% if standing.division_position %} · {{ standing.division_position|ordinal }} in {{ team.division.name }}{% endif %}{% else %}–{% endif %}</dd>
+            {% if team_form %}<dt class="col-5 fw-normal text-secondary">Last {{ team_form|length }}</dt><dd class="col-7 d-flex flex-wrap gap-1">{% for f in team_form %}{% include "components/form_chip.html" %}{% endfor %}</dd>{% endif %}
             <dt class="col-5 fw-normal text-secondary">Created</dt><dd class="col-7">{{ team.created_at|date:"M j, Y" }}</dd>
           </dl>
           <div class="d-flex justify-content-between small mb-1">

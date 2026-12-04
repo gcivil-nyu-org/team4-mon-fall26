@@ -14,7 +14,11 @@ class ModerationQueueTests(TestCase):
         self.captain = make_user("cap")
         self.team = make_team(self.captain)
         self.flagged = post_message(
-            self.team.conversation, self.captain, body="Flagged post", is_flagged=True
+            self.team.conversation,
+            self.captain,
+            body="Flagged post",
+            is_flagged=True,
+            report_reason="Please review.",
         )
         self.clean = post_message(
             self.team.conversation, self.captain, body="Fine post"
@@ -50,6 +54,7 @@ class ModerationQueueTests(TestCase):
         self.assertRedirects(response, self.queue_url())
         message = Message.objects.get(pk=self.flagged.pk)
         self.assertFalse(message.is_flagged)
+        self.assertEqual(message.report_reason, "")
 
     def test_admin_delete_removes_message(self):
         self.client.force_login(self.admin)
@@ -76,11 +81,20 @@ class ModerationLabelTests(TestCase):
     def test_reported_direct_message_in_queue_with_label(self):
         friend = make_user("bea", first_name="Bea")
         direct = make_direct(self.captain, friend)
-        post_message(direct, friend, body="Reported dm", is_flagged=True)
+        post_message(
+            direct,
+            friend,
+            body="Reported dm",
+            is_flagged=True,
+            report_reason="This message is threatening.",
+        )
+        post_message(direct, friend, body="Legacy report", is_flagged=True)
         self.client.force_login(self.admin)
         response = self.client.get(self.queue_url)
         self.assertContains(response, "Direct message")
         self.assertContains(response, "Reported dm")
+        self.assertContains(response, "This message is threatening.")
+        self.assertContains(response, "No reason provided.")
 
     def test_reported_group_message_label(self):
         group = make_group(self.captain, make_user("bea"), title="Pickup crew")

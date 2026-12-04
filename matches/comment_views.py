@@ -9,9 +9,9 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
-from forums.views import _delete_post, _moderate, _report, _require_league_admin
+from forums.views import _delete_post, _moderate, _report_form, _require_league_admin
 from .models import MatchComment
 from .schedule import seasons_visible_to
 
@@ -32,11 +32,10 @@ def _comments_url(match_pk):
 
 
 @login_required
-@require_POST
+@require_http_methods(["GET", "POST"])
 def comment_report(request, pk, comment_pk):
     comment = _comment(request.user, pk, comment_pk)
-    _report(request, comment, "Comment")
-    return redirect(_comments_url(pk))
+    return _report_form(request, comment, "Comment", _comments_url(pk))
 
 
 @login_required

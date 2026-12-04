@@ -1,0 +1,8 @@
+{% load ui %}{# One recap line. See docs/DESIGN.md, "Match recaps". #}
+<a class="list-group-item list-group-item-action d-flex align-items-start gap-3" href="{% url 'matches:detail' recap.match.pk %}">
+  {% include "components/team_logo.html" with team=recap.match.home_team size="sm" %}
+  <div class="flex-fill min-w-0">
+    <div class="fw-medium text-break pn-num">{{ recap.headline }}</div>
+    <div class="small text-secondary text-break">{{ recap.match.season.name }} · {{ recap.match.starts_at|date:"M j" }}{% if recap.top_scorers %} · Top scorer{{ recap.top_scorers|length|pluralize }} {% for player, value in recap.top_scorers %}{{ player|display_name }}{% if not forloop.last %}, {% endif %}{% endfor %} (<span class="pn-num">{{ recap.top_scorers.0.1 }}</span> {{ recap.stat_name|lower }}){% endif %}</div>
+  </div>
+</a>

@@ -5,7 +5,7 @@
     <div>
       <div class="subheader">{{ season.name }}</div>
       <h1>Standings</h1>
-      <div class="page-meta">{% include "components/season_state_badge.html" %} {% if division %}{{ division.name }} · {% endif %}Three points for a win, one for a draw.</div>
+      <div class="page-meta">{% include "components/season_state_badge.html" %} {% if division %}{{ division.name }} · {% endif %}Three points for a win, one for a draw. · <a href="{% url 'matches:season_awards' season.pk %}">Season awards</a></div>
     </div>
     {% if seasons|length > 1 or divisions %}
       <div class="d-flex flex-wrap align-items-end gap-3">
@@ -45,7 +45,7 @@
     {% if rows %}
       <div class="card-header">
         <h3 class="card-title">{% if division %}{{ division.name }} leaderboard{% else %}Leaderboard{% endif %}</h3>
-        <div class="card-actions"><a class="btn btn-sm btn-ghost-secondary" href="{% url 'matches:schedule' %}?season={{ season.pk }}">View season schedule</a></div>
+        <div class="card-actions d-flex flex-wrap gap-2"><a class="btn btn-sm btn-ghost-secondary" href="{% url 'matches:player_leaders' %}?season={{ season.pk }}{% if season.sport_id %}&sport={{ season.sport_id }}{% endif %}">Player leaders</a><a class="btn btn-sm btn-ghost-secondary" href="{% url 'matches:schedule' %}?season={{ season.pk }}">View season schedule</a></div>
       </div>
       <div class="table-responsive">
         <table class="table table-vcenter card-table">

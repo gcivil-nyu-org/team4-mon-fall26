@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Report {{ content_type }} · PlayNYU{% endblock %}
+{% block content %}
+  <div class="pn-auth">
+    <div class="page-header mb-4">
+      <h1>Report {{ content_type }}</h1>
+      <div class="page-meta">Tell League Admins why this content should be reviewed.</div>
+    </div>
+    <div class="card mb-4">
+      <div class="card-body">
+        <div class="fw-medium">{{ content_author|display_name }}</div>
+        {% if content_title %}<h2 class="card-title mt-2">{{ content_title }}</h2>{% endif %}
+        <div class="mt-2 text-break">{{ content_body|linebreaksbr }}</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% include "components/form_fields.html" %}
+          <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-primary" type="submit">Submit report</button>
+            <a class="btn btn-outline-secondary" href="{{ cancel_url }}">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endblock %}

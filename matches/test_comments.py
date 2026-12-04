@@ -132,21 +132,26 @@ class ReportCommentTests(MatchCommentFixtures):
         comment.refresh_from_db()
         self.assertFalse(comment.is_flagged)
 
-    def test_report_needs_post(self):
+    def test_report_page_asks_for_a_reason(self):
         self.client.force_login(self.player)
         response = self.client.get(self.report_url(self.comment()))
-        self.assertEqual(response.status_code, 405)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="reason"')
+        self.assertContains(response, "Submit report")
 
     def test_player_reports_a_comment(self):
         comment = self.comment()
         self.client.force_login(self.player)
-        response = self.client.post(self.report_url(comment), follow=True)
+        response = self.client.post(
+            self.report_url(comment), {"reason": "The comment is abusive."}, follow=True
+        )
         self.assertRedirects(response, self.detail_url() + "#comments")
         self.assertContains(response, "Comment reported for League Admin review.")
         self.assertContains(response, "Reported")
         self.assertNotContains(response, self.report_url(comment))
         comment.refresh_from_db()
         self.assertTrue(comment.is_flagged)
+        self.assertEqual(comment.report_reason, "The comment is abusive.")
 
     def test_author_cannot_report_own_comment(self):
         comment = self.comment(author=self.player)
@@ -158,18 +163,16 @@ class ReportCommentTests(MatchCommentFixtures):
         comment.refresh_from_db()
         self.assertFalse(comment.is_flagged)
 
-    def test_report_form_asks_to_confirm(self):
-        self.comment()
+    def test_report_link_opens_the_reason_form(self):
+        comment = self.comment()
         self.client.force_login(self.player)
         response = self.client.get(self.detail_url())
-        self.assertContains(
-            response, "return confirm('Report this comment to League Admins?')"
-        )
+        self.assertContains(response, self.report_url(comment))
 
     def test_second_report_changes_nothing(self):
         comment = self.comment(is_flagged=True)
         self.client.force_login(self.player)
-        self.client.post(self.report_url(comment))
+        self.client.post(self.report_url(comment), {"reason": "Please review."})
         comment.refresh_from_db()
         self.assertTrue(comment.is_flagged)
 
@@ -226,21 +229,32 @@ class ModerateCommentTests(MatchCommentFixtures):
         return self.client.get(reverse("chat:moderation_queue"))
 
     def test_flagged_comments_show_in_the_queue(self):
-        flagged = self.comment("Rude", is_flagged=True)
+        flagged = self.comment(
+            "Rude", is_flagged=True, report_reason="The comment is threatening."
+        )
         self.comment("Fine")
         self.client.force_login(self.admin)
         response = self.queue()
         self.assertEqual(list(response.context["flagged_comments"]), [flagged])
         self.assertContains(response, self.moderate_url(flagged))
         self.assertContains(response, "Violets vs Bobcats")
+        self.assertContains(response, "The comment is threatening.")
         self.assertEqual(flagged_total(), 1)
+
+    def test_legacy_flag_without_reason_stays_in_the_queue(self):
+        legacy = self.comment("Legacy report", is_flagged=True)
+        self.client.force_login(self.admin)
+        response = self.queue()
+        self.assertEqual(list(response.context["flagged_comments"]), [legacy])
+        self.assertContains(response, "Legacy report")
+        self.assertContains(response, "No reason provided.")
 
     def test_queue_empty_state(self):
         self.client.force_login(self.admin)
         self.assertContains(self.queue(), "No flagged comments")
 
     def test_player_cannot_moderate(self):
-        comment = self.comment(is_flagged=True)
+        comment = self.comment(is_flagged=True, report_reason="Please review.")
         self.client.force_login(self.player)
         response = self.client.post(self.moderate_url(comment), {"action": "dismiss"})
         self.assertEqual(response.status_code, 403)
@@ -254,6 +268,7 @@ class ModerateCommentTests(MatchCommentFixtures):
         self.assertRedirects(response, reverse("chat:moderation_queue"))
         comment.refresh_from_db()
         self.assertFalse(comment.is_flagged)
+        self.assertEqual(comment.report_reason, "")
 
     def test_delete_removes_the_comment(self):
         comment = self.comment(is_flagged=True)

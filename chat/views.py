@@ -6,9 +6,10 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts.roles import LEAGUE_ADMIN_ROLE, has_role
+from forums.views import _report_form
 from teams.models import Roster, Team
 
 from .forms import MessageForm, NewConversationForm
@@ -137,15 +138,12 @@ def _int_or_none(value):
 
 
 @login_required
-@require_POST
+@require_http_methods(["GET", "POST"])
 def flag_message(request, pk, message_pk):
     chat = get_conversation_for(request.user, pk)
     message = get_object_or_404(chat.messages, pk=message_pk)
-    if message.author_id != request.user.pk and not message.is_flagged:
-        message.is_flagged = True
-        message.save(update_fields=["is_flagged"])
-        django_messages.warning(request, "Message reported for League Admin review.")
-    return redirect("chat:conversation", pk=chat.pk)
+    return_url = reverse("chat:conversation", args=[chat.pk])
+    return _report_form(request, message, "Message", return_url)
 
 
 @login_required
@@ -323,7 +321,8 @@ def moderate_message(request, message_pk):
     action = request.POST.get("action")
     if action == "dismiss":
         message.is_flagged = False
-        message.save(update_fields=["is_flagged"])
+        message.report_reason = ""
+        message.save(update_fields=["is_flagged", "report_reason"])
         django_messages.success(request, "Report dismissed.")
     elif action == "delete":
         message.delete()

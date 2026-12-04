@@ -1,5 +1,8 @@
 # team4-mon-fall26 (PlayNYU)
 
+[![Build Status](https://app.travis-ci.com/gcivil-nyu-org/team4-mon-fall26.svg?branch=main)](https://app.travis-ci.com/gcivil-nyu-org/team4-mon-fall26)
+[![Coverage Status](https://coveralls.io/repos/github/gcivil-nyu-org/team4-mon-fall26/badge.svg?branch=main)](https://coveralls.io/github/gcivil-nyu-org/team4-mon-fall26?branch=main)
+
 Django project for Team 4.
 
 ## Links
@@ -17,6 +20,8 @@ Team docs live in [`docs/`](docs/). Link to them instead of copying their conten
 | [docs/E2_CONTRACT.md](docs/E2_CONTRACT.md) | E2 rules: sports, event types, season lifecycle, divisions, data migration | Before working on #106, #107, #108 or #109 |
 | [docs/DATA.md](docs/DATA.md) | Facility data: dataset choice, sport codes, dictionary, quality, permits | Before touching facility data, the import or the seed files |
 | [docs/DATABASE.md](docs/DATABASE.md) | Database setup: `DATABASE_URL`, Postgres on Neon, migrations on deploy, testing on Postgres | Before setting up an environment, or when using `select_for_update` or raw SQL |
+| [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) | Backup and restore rehearsal on Neon | When verifying database recovery |
+| [docs/ERROR_TRACKING.md](docs/ERROR_TRACKING.md) | Sentry setup, privacy filtering and testing environment verification | When configuring or verifying error tracking |
 | [docs/PLAN.md](docs/PLAN.md) | Roadmap for E5/E6/E7/E9: what is on `testing`, the Nov 9–15 wave, and what remains | Before picking up results, notifications, chat, or secure/observe work |
 | [docs/IDEAS.md](docs/IDEAS.md) | Backlog of feature ideas: leaderboards, awards, MVP, social, stats, playoffs and tournaments, esports, campus events | Before you plan a new sprint or pitch a feature |
 
@@ -77,6 +82,7 @@ Travis needs these variables (Settings > Environment Variables, "Display value i
 |---|---|
 | `AWS_ACCESS_KEY_ID_PROD`, `AWS_SECRET_ACCESS_KEY_PROD` | Deploy to production |
 | `AWS_ACCESS_KEY_ID_TESTING`, `AWS_SECRET_ACCESS_KEY_TESTING` | Deploy to testing |
+| `COVERALLS_REPO_TOKEN` | Send coverage to Coveralls (optional: without it, the upload is skipped) |
 
 ## Configuration (environment variables)
 
@@ -133,6 +139,3 @@ docs/           team docs (see Docs above)
 ```
 
 Database: SQLite locally (`db.sqlite3`, not committed), Postgres on Neon for the deployed sites ([docs/DATABASE.md](docs/DATABASE.md)).
-
-[![Build Status](https://app.travis-ci.com/gcivil-nyu-org/team4-mon-fall26.svg?branch=main)](https://app.travis-ci.com/gcivil-nyu-org/team4-mon-fall26)
-[![Coverage Status](https://coveralls.io/repos/github/gcivil-nyu-org/team4-mon-fall26/badge.svg?branch=main)](https://coveralls.io/github/gcivil-nyu-org/team4-mon-fall26?branch=main)

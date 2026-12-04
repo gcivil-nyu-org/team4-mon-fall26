@@ -1,11 +1,22 @@
 from django.urls import path
 
-from . import comment_views, round_robin_views, views
+from . import (
+    availability_views,
+    comment_views,
+    leaderboard_views,
+    round_robin_views,
+    views,
+)
 
 app_name = "matches"
 
 urlpatterns = [
     path("<int:pk>/", views.match_detail, name="detail"),
+    path(
+        "<int:pk>/availability/",
+        availability_views.set_availability,
+        name="set_availability",
+    ),
     path(
         "<int:pk>/comments/<int:comment_pk>/report/",
         comment_views.comment_report,
@@ -22,6 +33,8 @@ urlpatterns = [
         name="moderate_comment",
     ),
     path("mine/", views.my_matches, name="mine"),
+    path("recaps/", views.recaps, name="recaps"),
+    path("calendar.ics", views.my_calendar, name="calendar"),
     path("schedule/", views.schedule, name="schedule"),
     path("schedule/<int:pk>/", views.season_schedule, name="season_schedule"),
     path("manage/", views.manage_matches, name="manage"),
@@ -31,6 +44,10 @@ urlpatterns = [
     path("manage/<int:pk>/cancel/", views.cancel_match, name="cancel"),
     path("manage/<int:pk>/score/", views.record_score, name="score"),
     path("mine/<int:pk>/score/", views.submit_score, name="submit_score"),
+    path("leaders/", leaderboard_views.player_leaders, name="player_leaders"),
+    path("records/", leaderboard_views.records, name="records"),
+    path("compare/", leaderboard_views.compare, name="compare"),
     path("standings/", views.standings_seasons, name="standings"),
     path("standings/<int:pk>/", views.season_standings, name="season_standings"),
+    path("standings/<int:pk>/awards/", views.season_awards_page, name="season_awards"),
 ]

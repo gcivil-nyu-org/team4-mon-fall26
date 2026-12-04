@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import urlencode
@@ -21,6 +22,7 @@ from teams.models import Roster, Season
 from teams.season_rules import SeasonAction, SeasonState
 from teams.views import _require_league_admin
 
+from .calendar import match_calendar
 from .forms import MatchCommentForm, MatchForm, ScheduleFilterForm
 from .match_context import (
     head_to_head,
@@ -29,6 +31,7 @@ from .match_context import (
     standings_table,
     team_context,
 )
+from .availability import availability_context
 from .models import Match, lock_facilities
 from .scorekeeping import group_assigned_matches
 from .sheet_forms import MatchSheet
@@ -37,13 +40,17 @@ from .schedule import (
     SCHEDULE_PER_PAGE,
     SCHEDULE_TABS,
     annotate_schedule_rows,
+    player_schedule,
     schedule_matches,
     schedule_order,
     schedule_tab,
     seasons_visible_to,
 )
+from .recaps import PAGE_SIZE as RECAP_PAGE_SIZE, recaps_for, recent_results
+from .season_awards import IRON_MIN_MATCHES, season_awards
 from .standings import compute_standings
 from .stats import (
+    RESULT_ALREADY_SUBMITTED,
     comparison_rows,
     match_event_types,
     period_rows,
@@ -181,9 +188,13 @@ def cancel_match(request, pk):
     return redirect(_manage_url(match.season_id))
 
 
-def _score_match(request, match, nav_section):
+def _score_match(request, match, nav_section, first_only=False):
     """Shared save path for League Admin and scorekeeper score entry."""
-    sheet = MatchSheet(match, request.POST if request.method == "POST" else None)
+    sheet = MatchSheet(
+        match,
+        request.POST if request.method == "POST" else None,
+        first_only=first_only,
+    )
     detail_url = reverse("matches:detail", args=[match.pk])
     if request.method == "POST" and sheet.is_valid() and sheet.save():
         messages.success(request, f"Saved the score for {match}.")
@@ -217,6 +228,9 @@ def record_score(request, pk):
         else:
             messages.error(request, f"{match.season} isn't open or active.")
         return redirect(_manage_url(match.season_id))
+    if not match.can_record_score:
+        messages.error(request, "You can enter the score once the match starts.")
+        return redirect(_manage_url(match.season_id))
     return _score_match(request, match, "league_setup")
 
 
@@ -239,11 +253,43 @@ def submit_score(request, pk):
         else:
             messages.error(request, f"{match.season} isn't open or active.")
         return redirect("matches:mine")
+    if match.has_result:
+        messages.error(request, RESULT_ALREADY_SUBMITTED)
+        return redirect("matches:mine")
     if not match.has_started:
         # My matches hides the button until then. A typed URL gets the same answer.
         messages.error(request, "You can submit the score once the match starts.")
         return redirect("matches:mine")
-    return _score_match(request, match, "my_matches")
+    return _score_match(request, match, "my_matches", first_only=True)
+
+
+@login_required
+def recaps(request):
+    """Every result the viewer can see, newest first, a page at a time."""
+    page_obj = Paginator(recent_results(request.user), RECAP_PAGE_SIZE).get_page(
+        request.GET.get("page")
+    )
+    return render(
+        request,
+        "matches/recaps.html",
+        {
+            "page_obj": page_obj,
+            "recaps": recaps_for(page_obj.object_list),
+            "nav_section": "schedule",
+        },
+    )
+
+
+@login_required
+def my_calendar(request):
+    """Download the viewer's teams' upcoming matches as an .ics file."""
+    upcoming, _ = player_schedule(request.user)
+    response = HttpResponse(
+        match_calendar(upcoming, request.get_host()),
+        content_type="text/calendar; charset=utf-8",
+    )
+    response["Content-Disposition"] = 'attachment; filename="playnyu-matches.ics"'
+    return response
 
 
 @login_required
@@ -337,6 +383,7 @@ def match_detail(request, pk):
             "comments": match.comments.select_related("author"),
             "comment_form": comment_form,
             "can_moderate": can_moderate(user),
+            **availability_context(match, user),
             "nav_section": "schedule",
         },
     )
@@ -344,7 +391,8 @@ def match_detail(request, pk):
 
 def _score_url(user, match):
     """The score page the viewer may use for this match, or None."""
-    if (user.is_superuser or has_role(user, LEAGUE_ADMIN_ROLE)) and match.can_change:
+    is_admin = user.is_superuser or has_role(user, LEAGUE_ADMIN_ROLE)
+    if is_admin and match.can_record_score:
         return reverse("matches:score", args=[match.pk])
     if (
         match.scorekeeper_id == user.pk
@@ -458,6 +506,23 @@ def standings_seasons(request):
         request,
         "matches/standings_seasons.html",
         {"seasons": seasons, "nav_section": "schedule"},
+    )
+
+
+@login_required
+def season_awards_page(request, pk):
+    """The season's awards: top teams, stat leaders and iron players."""
+    season = get_object_or_404(seasons_visible_to(request.user), pk=pk)
+    return render(
+        request,
+        "matches/season_awards.html",
+        {
+            "season": season,
+            "is_final": season.state == SeasonState.CLOSED,
+            "iron_min": IRON_MIN_MATCHES,
+            **season_awards(request.user, season),
+            "nav_section": "schedule",
+        },
     )
 
 
