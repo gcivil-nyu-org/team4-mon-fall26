@@ -33,6 +33,7 @@ from .match_context import (
 )
 from .availability import availability_context
 from .models import Match, lock_facilities
+from .reactions import reaction_summary
 from .scorekeeping import group_assigned_matches
 from .sheet_forms import MatchSheet
 from .schedule import (
@@ -321,6 +322,7 @@ def match_detail(request, pk):
         return redirect(reverse("matches:detail", args=[match.pk]) + "#comments")
     sheets = team_sheets(match)
     show_stats = match.has_result and not match.is_cancelled
+    can_react = show_stats
     # A result entered with no score sheet has no stats or appearances.
     stats_recorded = any(
         row.played or any(row.stats.values()) for sheet in sheets for row in sheet.rows
@@ -359,6 +361,8 @@ def match_detail(request, pk):
         "matches/match_detail.html",
         {
             "match": match,
+            "can_react": can_react,
+            "reaction_summary": reaction_summary(match, user) if can_react else [],
             "sheets": sheets,
             "tables": tables,
             "event_types": event_types,
