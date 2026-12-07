@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404
 
 from matches.schedule import seasons_visible_to
 
-from .models import Roster, Team, TeamFollow
+from .models import Roster, Team
 
 
 def visible_team(user, pk):
@@ -25,7 +25,3 @@ def is_member(user, team):
         team.captain_id == user.pk
         or Roster.objects.filter(team=team, player=user).exists()
     )
-
-
-def follower_ids(team):
-    return set(TeamFollow.objects.filter(team=team).values_list("user_id", flat=True))
