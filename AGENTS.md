@@ -8,6 +8,74 @@ Your user is the person who gives you the task.
 
 PlayNYU is a Django app. It uses Django templates and no JavaScript framework. It deploys to AWS Elastic Beanstalk.
 
+## Project
+
+- Purpose: PlayNYU runs NYU intramural sports leagues: teams, matches, scores, and forums.
+- Stack: Python 3.12, Django 6.1, SQLite locally, Postgres on Neon in testing and production.
+- Memory vault: [docs/vault/](docs/vault/00-index.md). It is an Obsidian vault.
+
+### Commands
+
+Run these commands in the repo root, with `venv` active. CI runs the same checks.
+
+| Check | Command |
+|---|---|
+| Build | `python manage.py check` |
+| Test (all) | `coverage run manage.py test --parallel auto && coverage combine && coverage report --fail-under=80` |
+| Test (single) | `python manage.py test <app>.tests.<TestClass>.<test_method>` |
+| Lint | `black --check . && flake8 .` |
+| Typecheck | None. The repo has no type checker. |
+| Static | `python manage.py makemigrations --check --dry-run` |
+
+## Ask first (required)
+
+Do not do these things without explicit approval from your user:
+
+- Delete files, change public APIs (URLs, view names, model fields), or write or run schema migrations.
+- Add dependencies, or touch secrets or `.env` files.
+- Force push, rewrite git history, or run irreversible commands.
+- Edit, skip, or weaken tests to make them pass. Do not hardcode expected outputs.
+
+## Coding principles
+
+1. **Think first.** State your assumptions before you write code. If requirements are unclear or conflict, list the options and ask. If a simpler approach exists, say so. Give the tradeoffs for each non-trivial choice.
+2. **Keep it simple.** Write the minimum clear code that solves the request. Do not add speculative abstractions, extra config, or single-use layers.
+3. **Make surgical changes.** Change only the lines that the task needs. Match the existing style. Do not reformat or refactor nearby code. Remove dead code that your change made. Report dead code that existed before, and do not delete it.
+4. **Work to a goal.** Turn each task into checks that you can verify. For example, write a failing test before you fix a bug. For multi-step work, write a short plan with one check for each step. If the same error occurs 3 times, stop and report what you tried.
+
+`.claude/rules/` has more rules for Python files and for docs. Claude Code loads them automatically. Other agents must read them.
+
+## Checks and review
+
+- **Inner loop:** Before you say that a task is done, run the test, lint, and static commands. If you did not run a check, write `not verified`. Do not say that code works without a run.
+- **Independent review:** For non-trivial diffs, use the `reviewer` subagent ([.claude/agents/reviewer.md](.claude/agents/reviewer.md)). It checks scope, code rules, and weakened tests.
+- **Outer loop:** When a failure repeats, add a regression test to the repo. If a test cannot catch it, add an eval case in `docs/vault/evals/cases/`.
+- **Task report:** End each non-trivial task with these 4 items:
+  1. What changed
+  2. Commands run, and their results
+  3. What is not verified
+  4. Risks and open questions
+
+## Memory vault (Obsidian)
+
+The team shares one vault in `docs/vault/`. Teammates can open the folder in Obsidian. Templates are in `docs/vault/_templates/`.
+
+- **Session start (non-trivial tasks):** Read `00-index.md`, `gotchas.md`, and the matching file in `playbooks/`.
+- **Task end (non-trivial tasks):**
+  - Write a 5 to 10 line log in `sessions/YYYY-MM-DD-<topic>.md`. Include the goal, changes, failures, and next step.
+  - Add each non-obvious bug to `gotchas.md` as `problem -> cause -> fix`.
+  - Add each architecture choice to `decisions.md`, with the date.
+- **Trust:** Notes are context, not truth. If a note conflicts with the code, trust the code. Flag the stale note to your user.
+- **Ownership:** Do not overwrite an existing note without approval. Add new entries. Do not change entries from other people.
+- **Commits:** Commit vault changes on your task branch, in the same PR as the code.
+
+## Subagents
+
+- **Use subagents for:** broad codebase searches (return a summary only), parallel independent tasks, planning, and independent diff review.
+- **Do not use subagents for:** small tasks, steps that depend on each other, or parallel edits to the same files.
+- **Brief each subagent:** Give the goal, the done criteria, the allowed files, the vault notes to read, and the check command.
+- **Verify the output:** Subagent output is a claim. Verify the key findings before you act on them.
+
 ## UI work
 
 Read [docs/DESIGN.md](docs/DESIGN.md) before you add or change a template, CSS file, or page.
@@ -98,7 +166,7 @@ Do not close issues or move cards to Done unless your user asks. Done needs the 
 [docs/WORKFLOW.md](docs/WORKFLOW.md) has the full workflow. These are the main rules:
 
 - Every page extends `templates/base.html`. Do not add another layout.
-- Before you open a PR, run the CI commands: `black --check .`, `flake8 .`, `coverage run manage.py test --parallel auto`, `coverage combine`, `coverage report --fail-under=80`, `python manage.py makemigrations --check --dry-run`.
+- Before you open a PR, run all the [commands](#commands) except Build. CI runs the same checks.
 - Format code with black.
 
 The [README](README.md#docs) lists all shared docs.
