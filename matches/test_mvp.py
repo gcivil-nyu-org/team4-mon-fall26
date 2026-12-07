@@ -3,9 +3,11 @@
 import datetime
 
 from django.db import IntegrityError, transaction
+from django.urls import reverse
 from django.utils import timezone
 
-from teams.models import EventType, Roster
+from teams.models import EventType, Roster, Season
+from teams.season_rules import SeasonState
 
 from .models import Match, MatchAppearance, MVPVote, PlayerStat
 from .mvp import (
@@ -219,3 +221,62 @@ class ValidNomineeTests(MVPFixtures):
 
     def test_not_for_a_voter_who_did_not_play(self):
         self.assertIsNone(valid_nominee(self.match, self.bench, self.jo.pk))
+
+
+class VoteViewTests(MVPFixtures):
+    def url(self):
+        return reverse("matches:vote_mvp", args=[self.match.pk])
+
+    def post(self, user, nominee):
+        self.client.force_login(user)
+        pk = nominee.pk if hasattr(nominee, "pk") else nominee
+        return self.client.post(self.url(), {"nominee": pk})
+
+    def back(self):
+        return reverse("matches:detail", args=[self.match.pk]) + "#mvp"
+
+    def test_player_votes_for_an_opponent(self):
+        response = self.post(self.alex, self.jo)
+        self.assertRedirects(response, self.back(), fetch_redirect_response=False)
+        vote = MVPVote.objects.get()
+        self.assertEqual((vote.voter, vote.nominee), (self.alex, self.jo))
+
+    def test_a_new_vote_replaces_the_old_one(self):
+        self.post(self.alex, self.jo)
+        self.post(self.alex, self.lee)
+        self.assertEqual(MVPVote.objects.get().nominee, self.lee)
+
+    def test_teammates_self_and_benched_players_are_refused(self):
+        for nominee in (self.sam, self.alex, self.bench, "x", ""):
+            response = self.post(self.alex, nominee)
+            self.assertRedirects(response, self.back(), fetch_redirect_response=False)
+        self.assertFalse(MVPVote.objects.exists())
+
+    def test_players_who_did_not_play_get_403(self):
+        self.assertEqual(self.post(self.bench, self.jo).status_code, 403)
+        self.assertEqual(self.post(make_user("viewer"), self.jo).status_code, 403)
+        self.assertFalse(MVPVote.objects.exists())
+
+    def test_closed_after_the_window(self):
+        end = timezone.now() - VOTE_WINDOW - HOUR
+        Match.objects.filter(pk=self.match.pk).update(starts_at=end - HOUR, ends_at=end)
+        response = self.post(self.alex, self.jo)
+        self.assertRedirects(response, self.back(), fetch_redirect_response=False)
+        self.assertFalse(MVPVote.objects.exists())
+
+    def test_closed_without_a_result(self):
+        Match.objects.filter(pk=self.match.pk).update(home_score=None, away_score=None)
+        self.post(self.alex, self.jo)
+        self.assertFalse(MVPVote.objects.exists())
+
+    def test_needs_post_and_sign_in(self):
+        self.client.force_login(self.alex)
+        self.assertEqual(self.client.get(self.url()).status_code, 405)
+        self.client.logout()
+        response = self.client.post(self.url(), {"nominee": self.jo.pk})
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("login", response["Location"])
+
+    def test_draft_season_matches_are_404(self):
+        Season.objects.filter(pk=self.season.pk).update(state=SeasonState.DRAFT)
+        self.assertEqual(self.post(self.alex, self.jo).status_code, 404)
