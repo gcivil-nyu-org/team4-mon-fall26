@@ -1,0 +1,23 @@
+{# Sport and season filter for Player leaders and Records. Takes filter_action. #}
+{% if sports %}
+  <form class="d-flex flex-wrap align-items-end gap-2" method="get" action="{{ filter_action }}">
+    <div>
+      <label class="form-label" for="stat-filter-sport">Sport</label>
+      <select class="form-select" id="stat-filter-sport" name="sport">
+        {% for option in sports %}
+          <option value="{{ option.pk }}"{% if sport and option.pk == sport.pk %} selected{% endif %}>{{ option.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label" for="stat-filter-season">Season</label>
+      <select class="form-select" id="stat-filter-season" name="season">
+        {% for option in seasons %}
+          <option value="{{ option.pk }}"{% if season and option.pk == season.pk %} selected{% endif %}>{{ option.name }}</option>
+        {% endfor %}
+        <option value="{{ all_seasons }}"{% if not season %} selected{% endif %}>All seasons</option>
+      </select>
+    </div>
+    <button class="btn btn-outline-secondary" type="submit">Show</button>
+  </form>
+{% endif %}
