@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load ui %}
+{% load ui kudos_tags %}
 {% block title %}{{ match }} · PlayNYU{% endblock %}
 {% block head %}{% if markers %}{% include "components/map_styles.html" %}{% endif %}{% endblock %}
 {% block content %}
@@ -102,6 +102,8 @@
   {% include "matches/detail/_team_context.html" %}
 
   {% include "matches/detail/_venue.html" %}
+
+  {% kudos_card match %}
 
   {% include "matches/detail/_comments.html" %}
 {% endblock %}
