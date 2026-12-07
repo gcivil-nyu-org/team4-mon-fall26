@@ -146,3 +146,33 @@ class ResultNotificationTests(FollowFixtures):
         TeamFollow.objects.create(team=self.home, user=self.fan)
         score_recorded.send(sender=Match, match=self.match, home_score=1, away_score=0)
         self.assertTrue(Notification.objects.filter(recipient=self.fan).exists())
+
+
+class DirectoryFilterTests(FollowFixtures):
+    def directory(self, **params):
+        self.client.force_login(self.fan)
+        return self.client.get(reverse("teams:directory"), params)
+
+    def names(self, response):
+        return [row["team"].name for row in response.context["rows"]]
+
+    def test_following_shows_only_followed_teams(self):
+        TeamFollow.objects.create(team=self.away, user=self.fan)
+        response = self.directory(following="1")
+        self.assertEqual(self.names(response), ["Bobcats"])
+        self.assertContains(response, 'name="following" value="1" checked')
+        self.assertEqual(response.context["querystring"], "following=1")
+
+    def test_off_by_default(self):
+        TeamFollow.objects.create(team=self.away, user=self.fan)
+        self.assertIn("Violets", self.names(self.directory()))
+
+    def test_empty_state_when_following_nothing(self):
+        response = self.directory(following="1")
+        self.assertContains(response, "You don't follow any teams yet")
+
+    def test_combines_with_other_filters(self):
+        TeamFollow.objects.create(team=self.away, user=self.fan)
+        response = self.directory(following="1", q="Viol")
+        self.assertEqual(self.names(response), [])
+        self.assertContains(response, "No teams match these filters")

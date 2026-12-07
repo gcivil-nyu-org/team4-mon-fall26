@@ -46,7 +46,11 @@
           <label class="form-label" for="directory-q">Search</label>
           <input class="form-control" id="directory-q" type="search" name="q" value="{{ selected.q }}" placeholder="Team name">
         </div>
-        <div class="col-12">
+        <div class="col-12 d-flex flex-wrap align-items-center gap-3">
+          <label class="form-check mb-0">
+            <input class="form-check-input" type="checkbox" name="following" value="1"{% if selected.following %} checked{% endif %}>
+            <span class="form-check-label">Only teams I follow</span>
+          </label>
           <button class="btn btn-outline-secondary" type="submit">Filter</button>
         </div>
       </form>
@@ -114,8 +118,13 @@
     {% else %}
       <div class="empty">
         <div class="empty-icon"><i aria-hidden="true" class="ti ti-users-group"></i></div>
-        <p class="empty-title">No teams match these filters</p>
-        <p class="empty-subtitle text-secondary">Try different filters, or browse every team.</p>
+        {% if selected.following and not selected.sport and not selected.season and not selected.q %}
+          <p class="empty-title">You don't follow any teams yet</p>
+          <p class="empty-subtitle text-secondary">Follow a team from its page to get its results.</p>
+        {% else %}
+          <p class="empty-title">No teams match these filters</p>
+          <p class="empty-subtitle text-secondary">Try different filters, or browse every team.</p>
+        {% endif %}
         <div class="empty-action"><a class="btn btn-outline-secondary" href="{% url 'teams:directory' %}">Show all teams</a></div>
       </div>
     {% endif %}

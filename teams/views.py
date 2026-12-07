@@ -129,6 +129,9 @@ def team_directory(request):
     query = (request.GET.get("q") or "").replace("\x00", "").strip()
     if query:
         teams = teams.filter(name__icontains=query)
+    following = request.GET.get("following") == "1"
+    if following:
+        teams = teams.filter(follows__user=request.user)
     page_obj = Paginator(teams, TEAMS_PER_PAGE).get_page(request.GET.get("page"))
     standings = standings_by_team(
         {team.season_id for team in page_obj if team.season_id is not None}
@@ -153,6 +156,8 @@ def team_directory(request):
         params["division"] = division_id
     if query:
         params["q"] = query
+    if following:
+        params["following"] = "1"
     return render(
         request,
         "teams/team_directory.html",
@@ -167,6 +172,7 @@ def team_directory(request):
                 "season": season_id,
                 "division": division_id,
                 "q": query,
+                "following": following,
             },
             "querystring": params.urlencode(),
         },
