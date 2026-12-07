@@ -56,6 +56,24 @@
   <div class="card-body py-2 d-lg-none">
     <a href="{% url 'chat:inbox' %}"><i aria-hidden="true" class="ti ti-arrow-left me-1"></i>All chats</a>
   </div>
+  {% if pinned %}
+    <div class="card-body border-bottom" id="announcement">
+      <div class="d-flex align-items-start gap-3">
+        <span class="avatar avatar-sm rounded-circle bg-primary-lt" aria-hidden="true"><i class="ti ti-pin"></i></span>
+        <div class="flex-fill min-w-0">
+          <div class="subheader">Announcement</div>
+          <div class="small text-secondary">{{ pinned.author|display_name }} · {{ pinned.created_at|date:"M j, Y g:i a" }}</div>
+          <div class="mt-1 text-break">{{ pinned.body|linebreaksbr }}</div>
+        </div>
+        {% if can_pin %}
+          <form method="post" action="{% url 'chat:unpin' active.pk %}">
+            {% csrf_token %}
+            <button class="btn btn-sm btn-ghost-secondary" type="submit">Unpin</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
   {% if older_before %}
     <div class="card-body py-2 border-bottom">
       <a href="{% url 'chat:conversation' active.pk %}?before={{ older_before }}">Older messages</a>
@@ -74,6 +92,12 @@
               <div class="small text-secondary">{{ message.created_at|date:"M j, Y g:i a" }}</div>
               <div class="mt-1">{{ message.body|linebreaksbr }}</div>
             </div>
+            {% if can_pin and message.pk != pinned.pk %}
+              <form method="post" action="{% url 'chat:pin' active.pk message.pk %}">
+                {% csrf_token %}
+                <button class="btn btn-sm btn-ghost-secondary" type="submit"><i aria-hidden="true" class="ti ti-pin me-1"></i>Pin</button>
+              </form>
+            {% endif %}
             {% if message.is_flagged %}
               <span class="badge bg-yellow-lt">Reported</span>
             {% elif message.author_id != user.pk %}

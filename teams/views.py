@@ -14,6 +14,7 @@ from accounts.placeholders import placeholder_for, send_invite_email_safely
 from core.names import display_name
 from accounts.role_admin import league_admin_count, listable_users
 from accounts.roles import LEAGUE_ADMIN_ROLE, SCOREKEEPER_ROLE, has_role
+from chat.models import Conversation
 from facilities.models import Facility
 from matches.match_context import recent_form
 from matches.models import Match
@@ -269,8 +270,14 @@ def team_detail(request, pk):
         and visible_seasons.filter(pk=team.season_id).exists(),
     }
     if is_member:
+        conversation = (
+            Conversation.objects.filter(team=team)
+            .select_related("pinned_message__author")
+            .first()
+        )
         context.update(
             {
+                "announcement": conversation.announcement if conversation else None,
                 "can_add": team.allows(SeasonAction.ADD_PLAYER),
                 "can_remove": team.allows(SeasonAction.REMOVE_PLAYER),
                 "can_leave": team.allows(SeasonAction.LEAVE_TEAM),
