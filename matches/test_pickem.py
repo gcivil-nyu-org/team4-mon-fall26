@@ -257,3 +257,10 @@ class PickemPageTests(PickFixtures):
         self.assertEqual(response.context["season"], self.other_season)
         response = self.page(season="junk")
         self.assertEqual(response.context["season"], self.season)
+
+
+class LinkTests(PickFixtures):
+    def test_standings_links_to_pickem(self):
+        self.client.force_login(self.fan)
+        response = self.client.get(reverse("matches:standings"))
+        self.assertContains(response, reverse("matches:pickem"))
