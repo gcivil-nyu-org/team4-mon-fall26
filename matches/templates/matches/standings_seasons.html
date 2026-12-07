@@ -6,7 +6,10 @@
       <h1>Standings</h1>
       <div class="page-meta">Pick a season to see its leaderboard.</div>
     </div>
-    <a class="btn btn-outline-secondary" href="{% url 'matches:player_leaders' %}"><i aria-hidden="true" class="ti ti-chart-bar me-1"></i>Player leaders</a>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-secondary" href="{% url 'matches:player_leaders' %}"><i aria-hidden="true" class="ti ti-chart-bar me-1"></i>Player leaders</a>
+      <a class="btn btn-outline-secondary" href="{% url 'matches:compare' %}"><i aria-hidden="true" class="ti ti-arrows-left-right me-1"></i>Compare players</a>
+    </div>
   </div>
 
   <div class="card">

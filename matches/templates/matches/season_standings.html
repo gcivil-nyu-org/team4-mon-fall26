@@ -5,7 +5,7 @@
     <div>
       <div class="subheader">{{ season.name }}</div>
       <h1>Standings</h1>
-      <div class="page-meta">{% include "components/season_state_badge.html" %} {% if division %}{{ division.name }} · {% endif %}Three points for a win, one for a draw.</div>
+      <div class="page-meta">{% include "components/season_state_badge.html" %} {% if division %}{{ division.name }} · {% endif %}Three points for a win, one for a draw. · <a href="{% url 'matches:season_awards' season.pk %}">Season awards</a></div>
     </div>
     {% if seasons|length > 1 or divisions %}
       <div class="d-flex flex-wrap align-items-end gap-3">

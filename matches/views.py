@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import urlencode
@@ -21,6 +22,7 @@ from teams.models import Roster, Season
 from teams.season_rules import SeasonAction, SeasonState
 from teams.views import _require_league_admin
 
+from .calendar import match_calendar
 from .forms import MatchCommentForm, MatchForm, ScheduleFilterForm
 from .match_context import (
     head_to_head,
@@ -29,8 +31,10 @@ from .match_context import (
     standings_table,
     team_context,
 )
+from .availability import availability_context
 from .models import Match, lock_facilities
 from .power_rankings import PROVISIONAL_UNDER, power_rankings
+from .reactions import reaction_summary
 from .scorekeeping import group_assigned_matches
 from .sheet_forms import MatchSheet
 from .schedule import (
@@ -38,11 +42,14 @@ from .schedule import (
     SCHEDULE_PER_PAGE,
     SCHEDULE_TABS,
     annotate_schedule_rows,
+    player_schedule,
     schedule_matches,
     schedule_order,
     schedule_tab,
     seasons_visible_to,
 )
+from .recaps import PAGE_SIZE as RECAP_PAGE_SIZE, recaps_for, recent_results
+from .season_awards import IRON_MIN_MATCHES, season_awards
 from .standings import compute_standings
 from .stats import (
     RESULT_ALREADY_SUBMITTED,
@@ -259,6 +266,35 @@ def submit_score(request, pk):
 
 
 @login_required
+def recaps(request):
+    """Every result the viewer can see, newest first, a page at a time."""
+    page_obj = Paginator(recent_results(request.user), RECAP_PAGE_SIZE).get_page(
+        request.GET.get("page")
+    )
+    return render(
+        request,
+        "matches/recaps.html",
+        {
+            "page_obj": page_obj,
+            "recaps": recaps_for(page_obj.object_list),
+            "nav_section": "schedule",
+        },
+    )
+
+
+@login_required
+def my_calendar(request):
+    """Download the viewer's teams' upcoming matches as an .ics file."""
+    upcoming, _ = player_schedule(request.user)
+    response = HttpResponse(
+        match_calendar(upcoming, request.get_host()),
+        content_type="text/calendar; charset=utf-8",
+    )
+    response["Content-Disposition"] = 'attachment; filename="playnyu-matches.ics"'
+    return response
+
+
+@login_required
 def match_detail(request, pk):
     """One match: score, standings movement, stats and season context.
 
@@ -287,6 +323,7 @@ def match_detail(request, pk):
         return redirect(reverse("matches:detail", args=[match.pk]) + "#comments")
     sheets = team_sheets(match)
     show_stats = match.has_result and not match.is_cancelled
+    can_react = show_stats
     # A result entered with no score sheet has no stats or appearances.
     stats_recorded = any(
         row.played or any(row.stats.values()) for sheet in sheets for row in sheet.rows
@@ -325,6 +362,8 @@ def match_detail(request, pk):
         "matches/match_detail.html",
         {
             "match": match,
+            "can_react": can_react,
+            "reaction_summary": reaction_summary(match, user) if can_react else [],
             "sheets": sheets,
             "tables": tables,
             "event_types": event_types,
@@ -349,6 +388,7 @@ def match_detail(request, pk):
             "comments": match.comments.select_related("author"),
             "comment_form": comment_form,
             "can_moderate": can_moderate(user),
+            **availability_context(match, user),
             "nav_section": "schedule",
         },
     )
@@ -490,6 +530,23 @@ def season_power_rankings(request, pk):
                 ).values_list("team_id", flat=True)
             ),
             "provisional_under": PROVISIONAL_UNDER,
+            "nav_section": "schedule",
+        },
+    )
+
+
+@login_required
+def season_awards_page(request, pk):
+    """The season's awards: top teams, stat leaders and iron players."""
+    season = get_object_or_404(seasons_visible_to(request.user), pk=pk)
+    return render(
+        request,
+        "matches/season_awards.html",
+        {
+            "season": season,
+            "is_final": season.state == SeasonState.CLOSED,
+            "iron_min": IRON_MIN_MATCHES,
+            **season_awards(request.user, season),
             "nav_section": "schedule",
         },
     )

@@ -32,6 +32,7 @@ class Topic(models.Model):
     last_activity_at = models.DateTimeField(default=timezone.now, db_index=True)
     # Set by a user's report. A League Admin clears it in the moderation queue.
     is_flagged = models.BooleanField(default=False)
+    report_reason = models.CharField(max_length=300, blank=True, default="")
 
     class Meta:
         ordering = ["-last_activity_at", "-pk"]
@@ -58,6 +59,7 @@ class Reply(models.Model):
     body = models.CharField(max_length=MAX_BODY_LENGTH)
     created_at = models.DateTimeField(auto_now_add=True)
     is_flagged = models.BooleanField(default=False)
+    report_reason = models.CharField(max_length=300, blank=True, default="")
 
     class Meta:
         ordering = ["created_at", "pk"]
