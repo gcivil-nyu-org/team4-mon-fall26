@@ -25,6 +25,7 @@ from accounts.roles import LEAGUE_ADMIN_ROLE, SCOREKEEPER_ROLE
 from chat.signals import announcement_pinned
 from core.names import display_name
 from matches.models import Match
+from profiles.models import Kudos
 from teams.models import Roster, Team
 
 score_recorded = Signal()
@@ -273,6 +274,20 @@ def announcement_pinned_handler(sender, conversation, by, **kwargs):
     verb = f"{display_name(by)} pinned an announcement in {team.name} chat."
     link = reverse("chat:conversation", args=[conversation.pk])
     _notify_ids(_team_member_ids(team) - {by.pk}, verb, link)
+
+
+@receiver(post_save, sender=Kudos, dispatch_uid="notify-kudos-received")
+def kudos_received(sender, instance, created, **kwargs):
+    """Tell the receiver who thanked them, and for what."""
+    if not created:
+        return
+    tag = f" for {instance.get_tag_display().lower()}" if instance.tag else ""
+    verb = f"{display_name(instance.giver)} gave you kudos{tag} in {instance.match}."
+    _notify_ids(
+        {instance.receiver_id},
+        verb,
+        reverse("matches:detail", args=[instance.match_id]),
+    )
 
 
 @receiver(captain_changed, dispatch_uid="notify-captain-changed")

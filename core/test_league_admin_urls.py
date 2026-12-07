@@ -79,6 +79,7 @@ OPEN_URLS = {
     "matches:mine",
     "matches:recaps",
     "matches:player_leaders",
+    "matches:power_rankings",
     "matches:records",
     "matches:report_comment",
     "matches:schedule",
@@ -96,6 +97,7 @@ OPEN_URLS = {
     "profiles:create",
     "profiles:detail",
     "profiles:edit",
+    "profiles:give_kudos",
     "teams:add_player",
     "teams:cancel_free_agent_request",
     "teams:create",
@@ -107,6 +109,7 @@ OPEN_URLS = {
     "teams:leave",
     "teams:list",
     "teams:remove_player",
+    "sportsmanship:rate",
 }
 
 GATES = ("_require_league_admin(", "can_manage_roles(")
