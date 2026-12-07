@@ -12,6 +12,16 @@ def _required_text(value, message):
     return value
 
 
+class ReportReasonForm(forms.Form):
+    reason = forms.CharField(
+        max_length=300,
+        strip=True,
+        label="Reason",
+        help_text="Briefly explain what League Admins should review.",
+        widget=forms.Textarea(attrs={"rows": 3, "maxlength": 300}),
+    )
+
+
 class TopicForm(forms.ModelForm):
     sport = forms.ModelChoiceField(
         queryset=Sport.objects.order_by("name"),

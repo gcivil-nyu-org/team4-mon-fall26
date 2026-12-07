@@ -82,26 +82,27 @@
   {% if chat_messages %}
     <div class="list-group list-group-flush pn-chat-messages">
       {% for message in chat_messages %}
-        <div class="list-group-item d-flex align-items-start gap-3{% if message.author_id == user.pk %} pn-row-me{% endif %}"{% if forloop.last %} id="latest"{% endif %}>
-          {% include "components/avatar.html" with person=message.author size="sm" %}
-          <div class="flex-fill min-w-0">
-            <div class="fw-medium">{{ message.author|display_name }}</div>
-            <div class="small text-secondary">{{ message.created_at|date:"M j, Y g:i a" }}</div>
-            <div class="mt-1">{{ message.body|linebreaksbr }}</div>
-          </div>
-          {% if can_pin and message.pk != pinned.pk %}
-            <form method="post" action="{% url 'chat:pin' active.pk message.pk %}">
-              {% csrf_token %}
-              <button class="btn btn-sm btn-ghost-secondary" type="submit"><i aria-hidden="true" class="ti ti-pin me-1"></i>Pin</button>
-            </form>
-          {% endif %}
-          {% if message.is_flagged %}
-            <span class="badge bg-yellow-lt">Reported</span>
-          {% elif message.author_id != user.pk %}
-            <form method="post" action="{% url 'chat:flag' active.pk message.pk %}" onsubmit="return confirm('Report this message to League Admins?');">
-              {% csrf_token %}
-              <button class="btn btn-sm btn-ghost-danger" type="submit">Report</button>
-            </form>
+        <div class="list-group-item d-flex align-items-start gap-3{% if not message.is_hidden and message.author_id == user.pk %} pn-row-me{% endif %}"{% if forloop.last %} id="latest"{% endif %}>
+          {% if message.is_hidden %}
+            <div class="text-secondary">Removed by a League Admin</div>
+          {% else %}
+            {% include "components/avatar.html" with person=message.author size="sm" %}
+            <div class="flex-fill min-w-0">
+              <div class="fw-medium">{{ message.author|display_name }}</div>
+              <div class="small text-secondary">{{ message.created_at|date:"M j, Y g:i a" }}</div>
+              <div class="mt-1">{{ message.body|linebreaksbr }}</div>
+            </div>
+            {% if can_pin and message.pk != pinned.pk %}
+              <form method="post" action="{% url 'chat:pin' active.pk message.pk %}">
+                {% csrf_token %}
+                <button class="btn btn-sm btn-ghost-secondary" type="submit"><i aria-hidden="true" class="ti ti-pin me-1"></i>Pin</button>
+              </form>
+            {% endif %}
+            {% if message.is_flagged %}
+              <span class="badge bg-yellow-lt">Reported</span>
+            {% elif message.author_id != user.pk %}
+              <a class="btn btn-sm btn-ghost-danger" href="{% url 'chat:flag' active.pk message.pk %}">Report</a>
+            {% endif %}
           {% endif %}
         </div>
       {% endfor %}

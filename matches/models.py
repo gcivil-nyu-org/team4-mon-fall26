@@ -412,9 +412,78 @@ class MatchComment(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     # Set by a user's report. A League Admin clears it in the moderation queue.
     is_flagged = models.BooleanField(default=False)
+    report_reason = models.CharField(max_length=300, blank=True, default="")
 
     class Meta:
         ordering = ["created_at", "pk"]
 
     def __str__(self):
         return f"{display_name(self.author)} on {self.match}: {self.body[:40]}"
+
+
+class MatchReaction(models.Model):
+    """A viewer's quick reaction to a completed match."""
+
+    class Kind(models.TextChoices):
+        CHEER = "cheer", "Cheer"
+        GREAT_PLAY = "great_play", "Great play"
+        HUSTLE = "hustle", "Hustle"
+
+    match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="reactions")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="match_reactions",
+    )
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match", "user", "kind"], name="unique_match_reaction"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["cheer", "great_play", "hustle"]),
+                name="match_reaction_kind_valid",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} on {self.match}"
+
+
+class MatchAvailability(models.Model):
+    """One roster player's answer to "Are you playing?" for an upcoming match."""
+
+    class Status(models.TextChoices):
+        GOING = "going", "Going"
+        MAYBE = "maybe", "Maybe"
+        NOT_GOING = "not_going", "Can't go"
+
+    match = models.ForeignKey(
+        Match, on_delete=models.CASCADE, related_name="availabilities"
+    )
+    player = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="match_availabilities",
+    )
+    # The team the player answered for: their roster team in this match.
+    team = models.ForeignKey(
+        "teams.Team", on_delete=models.CASCADE, related_name="match_availabilities"
+    )
+    status = models.CharField(max_length=10, choices=Status.choices)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "match availabilities"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match", "player"], name="unique_availability_per_match"
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f"{display_name(self.player)}: {self.get_status_display()} for {self.match}"
+        )

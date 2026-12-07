@@ -261,8 +261,9 @@ class MatchDetailTests(SheetFixtures):
         with CaptureQueriesContext(connection) as captured:
             self.assertEqual(self.client.get(self.url(small)).status_code, 200)
         expected = len(captured)
-        # B + 2, with B = 16 on testing: 14, plus comments and the moderator check.
-        self.assertLessEqual(expected, 18)
+        # B + 3, with B = 16 on testing: 14, plus reactions, comments and
+        # the moderator check.
+        self.assertLessEqual(expected, 19)
         self.extra_results(30)
         self.client.force_login(large_viewer)
         with self.assertNumQueries(expected):

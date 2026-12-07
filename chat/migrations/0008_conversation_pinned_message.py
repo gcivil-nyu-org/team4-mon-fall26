@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("chat", "0005_drop_team_fields"),
+        ("chat", "0007_message_hidden"),
     ]
 
     operations = [

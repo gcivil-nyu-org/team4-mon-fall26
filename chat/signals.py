@@ -13,6 +13,6 @@ announcement_pinned = Signal()
 
 
 @receiver(post_save, sender=Team, dispatch_uid="chat.make_team_conversation")
-def make_team_conversation(sender, instance, created, **kwargs):
-    if created:
+def make_team_conversation(sender, instance, created, raw=False, **kwargs):
+    if created and not raw:
         Conversation.for_team(instance)

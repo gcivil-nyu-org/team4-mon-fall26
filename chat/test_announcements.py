@@ -108,6 +108,12 @@ class PinTests(AnnouncementFixtures):
         self.client.force_login(self.player)
         self.assertEqual(self.client.post(self.unpin_url()).status_code, 403)
 
+    def test_hidden_messages_cannot_be_pinned(self):
+        Message.objects.filter(pk=self.message.pk).update(is_hidden=True)
+        self.assertEqual(self.pin().status_code, 404)
+        self.chat.refresh_from_db()
+        self.assertIsNone(self.chat.pinned_message)
+
     def test_deleting_the_message_clears_the_pin(self):
         self.pin()
         self.message.delete()
@@ -147,6 +153,24 @@ class DisplayTests(AnnouncementFixtures):
         response = self.client.get(url)
         self.assertNotContains(response, "Captain's announcement")
         self.assertNotContains(response, "Practice moved to 6pm")
+
+    def test_hidden_announcement_is_not_shown(self):
+        self.pin()
+        Message.objects.filter(pk=self.message.pk).update(is_hidden=True)
+        self.client.force_login(self.player)
+        response = self.client.get(self.thread_url())
+        self.assertNotContains(response, 'id="announcement"')
+        self.assertNotContains(response, "Practice moved to 6pm")
+        response = self.client.get(reverse("teams:detail", args=[self.team.pk]))
+        self.assertNotContains(response, "Captain's announcement")
+        self.assertNotContains(response, "Practice moved to 6pm")
+
+    def test_hidden_message_has_no_pin_button(self):
+        Message.objects.filter(pk=self.message.pk).update(is_hidden=True)
+        self.client.force_login(self.captain)
+        response = self.client.get(self.thread_url())
+        self.assertContains(response, "Removed by a League Admin")
+        self.assertNotContains(response, self.pin_url())
 
     def test_no_announcement_no_card(self):
         self.client.force_login(self.player)

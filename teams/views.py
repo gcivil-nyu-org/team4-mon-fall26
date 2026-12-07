@@ -21,10 +21,12 @@ from matches.models import Match
 from matches.schedule import seasons_visible_to, team_schedule
 from matches.standings import standings_by_team
 from matches.stats import team_player_stats, team_stat_totals
+from notifications.signals import captain_changed
 
 from .default_seasons import created_seasons_message, ensure_default_seasons
 from .forms import (
     AddPlayerForm,
+    CaptainHandoffForm,
     DivisionCreateForm,
     EventTypeForm,
     FreeAgentFilterForm,
@@ -275,7 +277,7 @@ def team_detail(request, pk):
         )
         context.update(
             {
-                "announcement": conversation.pinned_message if conversation else None,
+                "announcement": conversation.announcement if conversation else None,
                 "can_add": team.allows(SeasonAction.ADD_PLAYER),
                 "can_remove": team.allows(SeasonAction.REMOVE_PLAYER),
                 "can_leave": team.allows(SeasonAction.LEAVE_TEAM),
@@ -284,6 +286,9 @@ def team_detail(request, pk):
         )
         if context["is_captain"]:
             context["disband_blocker"] = _disband_blocker(team, len(roster))
+            context["can_handoff"] = team.roster.filter(
+                role=Roster.Role.PLAYER, player__is_active=True
+            ).exists()
     return render(request, "teams/team_detail.html", context)
 
 
@@ -384,6 +389,58 @@ def leave_team(request, pk):
     entry.delete()
     messages.success(request, f"You left {team.name}.")
     return redirect("teams:list")
+
+
+@login_required
+def handoff_captain(request, pk):
+    team = get_object_or_404(Team, pk=pk)
+    if team.captain_id != request.user.pk:
+        raise PermissionDenied("Only the captain can transfer captaincy.")
+    form = CaptainHandoffForm(request.POST or None, team=team)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            if team.season_id:
+                Season.objects.select_for_update().get(pk=team.season_id)
+            team = Team.objects.select_for_update().get(pk=team.pk)
+            if team.captain_id != request.user.pk:
+                raise PermissionDenied(
+                    "Only the current captain can transfer captaincy."
+                )
+            new_entry = get_object_or_404(
+                Roster.objects.select_for_update().select_related("player"),
+                pk=form.cleaned_data["new_captain"].pk,
+                team=team,
+                role=Roster.Role.PLAYER,
+                player__is_active=True,
+            )
+            old_entry = get_object_or_404(
+                Roster.objects.select_for_update(),
+                team=team,
+                player=request.user,
+                role=Roster.Role.CAPTAIN,
+            )
+            old_entry.role = Roster.Role.PLAYER
+            old_entry.save(update_fields=["role"])
+            new_entry.role = Roster.Role.CAPTAIN
+            new_entry.save(update_fields=["role"])
+            team.captain = new_entry.player
+            team.save(update_fields=["captain"])
+            captain_changed.send(
+                sender=Team,
+                new_captain=new_entry.player,
+                former_captain=request.user,
+                team=team,
+            )
+        messages.success(
+            request,
+            f"{display_name(new_entry.player)} is now captain. You are now a player.",
+        )
+        return redirect("teams:detail", pk=team.pk)
+    return render(
+        request,
+        "teams/handoff_captain.html",
+        {"form": form, "team": team},
+    )
 
 
 def _disband_blocker(team, roster_size):

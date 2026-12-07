@@ -58,6 +58,12 @@ class Conversation(models.Model):
             return "Direct message"
         return self.title or "Group chat"
 
+    @property
+    def announcement(self):
+        """The pinned message, unless a League Admin has hidden it."""
+        pinned = self.pinned_message
+        return None if pinned is None or pinned.is_hidden else pinned
+
     @classmethod
     def for_team(cls, team):
         """The team's chat, creating it on first use."""
@@ -170,9 +176,19 @@ class Message(models.Model):
     body = models.CharField(max_length=MAX_BODY_LENGTH)
     created_at = models.DateTimeField(auto_now_add=True)
     is_flagged = models.BooleanField(default=False)
+    report_reason = models.CharField(max_length=300, blank=True, default="")
+    is_hidden = models.BooleanField(default=False)
 
     class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(is_hidden=False) | models.Q(is_flagged=False),
+                name="hidden_message_not_flagged",
+            )
+        ]
         ordering = ["created_at", "pk"]
 
     def __str__(self):
+        if self.is_hidden:
+            return "Removed by a League Admin"
         return f"{display_name(self.author)}: {self.body[:40]}"

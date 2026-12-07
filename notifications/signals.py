@@ -33,6 +33,8 @@ score_recorded = Signal()
 Send with ``match=`` and optionally ``home_score=`` / ``away_score=``.
 In-app only; no email is sent.
 """
+captain_changed = Signal()
+"""Sent after a team captain hands the role to another roster player."""
 
 MATCH_SCORE_ATTRS = ("home_score", "away_score")
 MATCH_SCHEDULE_ATTRS = ("starts_at", "ends_at", "facility_id")
@@ -125,10 +127,10 @@ def _saved_fields(update_fields):
 
 
 @receiver(pre_save, sender=Match)
-def match_pre_save(sender, instance, **kwargs):
+def match_pre_save(sender, instance, raw=False, **kwargs):
     """Stash the stored row: post_save can no longer see what changed."""
     instance._pre_save_state = None
-    if instance.pk is None:
+    if raw or instance.pk is None:
         return
     attrs = MATCH_SCHEDULE_ATTRS + ("status",)
     if _score_values(instance) is not None:
@@ -148,7 +150,9 @@ def _changed(instance, stored, attrs, saved):
 
 
 @receiver(post_save, sender=Match)
-def match_saved(sender, instance, created, update_fields=None, **kwargs):
+def match_saved(sender, instance, created, update_fields=None, raw=False, **kwargs):
+    if raw:
+        return
     if created:
         if instance.status != Match.Status.SCHEDULED:
             return
@@ -196,8 +200,8 @@ def score_recorded_handler(sender, match=None, **kwargs):
 
 
 @receiver(post_save, sender=Roster)
-def roster_entry_added(sender, instance, created, **kwargs):
-    if not created:
+def roster_entry_added(sender, instance, created, raw=False, **kwargs):
+    if raw or not created:
         return
     ids = _team_member_ids(instance.team)
     # The signal has no actor. A captain's own roster row comes from creating
@@ -269,3 +273,12 @@ def announcement_pinned_handler(sender, conversation, by, **kwargs):
     verb = f"{display_name(by)} pinned an announcement in {team.name} chat."
     link = reverse("chat:conversation", args=[conversation.pk])
     _notify_ids(_team_member_ids(team) - {by.pk}, verb, link)
+
+
+@receiver(captain_changed, dispatch_uid="notify-captain-changed")
+def captain_changed_handler(sender, new_captain, former_captain, team, **kwargs):
+    _notify_ids(
+        {new_captain.pk},
+        f"{display_name(former_captain)} made you captain of {team}.",
+        reverse("teams:detail", args=[team.pk]),
+    )
