@@ -9,7 +9,7 @@
       <h1 class="text-break">{{ match.home_team.name }} vs {{ match.away_team.name }}</h1>
       <div class="page-meta"><span class="pn-num">{{ match.starts_at|date:"D M j, g:i A" }} – {{ match.ends_at|date:"g:i A" }}</span> · {% if match.facility.is_active %}<a href="{% url 'facilities:detail' match.facility_id %}">{{ match.facility.name }}</a>{% else %}{{ match.facility.name }}{% endif %}</div>
     </div>
-    {% if score_url %}<a class="btn btn-primary" href="{{ score_url }}">Record score</a>{% endif %}
+    {% load sportsmanship_tags %}<div class="d-flex flex-wrap gap-2">{% sportsmanship_link match %}{% if score_url %}<a class="btn btn-primary" href="{{ score_url }}">Record score</a>{% endif %}</div>
   </div>
 
   <div class="card mb-3">
