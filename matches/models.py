@@ -487,3 +487,40 @@ class MatchAvailability(models.Model):
         return (
             f"{display_name(self.player)}: {self.get_status_display()} for {self.match}"
         )
+
+
+class MVPVote(models.Model):
+    """A player's pick for the best opponent in a match they played.
+
+    The rules (opponents only, the 48-hour window, the 3-vote minimum) live in
+    matches/mvp.py. The database keeps one vote per player per match.
+    """
+
+    match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="mvp_votes")
+    voter = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="mvp_votes_cast",
+    )
+    nominee = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="mvp_votes_received",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "MVP vote"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match", "voter"], name="unique_mvp_vote_per_match"
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(voter=models.F("nominee")),
+                name="mvp_vote_not_self",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{display_name(self.voter)} voted {display_name(self.nominee)} in {self.match}"

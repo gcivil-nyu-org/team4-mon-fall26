@@ -6,6 +6,7 @@ from .models import (
     MatchAvailability,
     MatchComment,
     MatchPeriodScore,
+    MVPVote,
     PlayerStat,
 )
 
@@ -31,3 +32,9 @@ class MatchCommentAdmin(admin.ModelAdmin):
 class MatchAvailabilityAdmin(admin.ModelAdmin):
     list_display = ("__str__", "team", "status", "updated_at")
     list_filter = ("status",)
+
+
+@admin.register(MVPVote)
+class MVPVoteAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "updated_at")
+    raw_id_fields = ("match", "voter", "nominee")

@@ -1,0 +1,30 @@
+{# Profile: badges earned. See docs/DESIGN.md, "Profile". #}
+<div class="card mb-3" id="badges">
+  <div class="card-header">
+    <h3 class="card-title">Badges</h3>
+    <div class="card-actions"><span class="small text-secondary pn-num">{{ earned|length }} earned</span></div>
+  </div>
+  {% if earned %}
+    <div class="list-group list-group-flush">
+      {% for item in earned %}
+        <div class="list-group-item d-flex align-items-center gap-3">
+          <span class="avatar avatar-sm rounded-circle bg-primary-lt" aria-hidden="true"><i class="ti {{ item.badge.icon }}"></i></span>
+          <div class="flex-fill min-w-0">
+            <div class="fw-medium">{{ item.badge.name }}</div>
+            <div class="small text-secondary">{{ item.badge.description }}</div>
+          </div>
+          <div class="text-end">
+            {% if item.count > 1 %}<span class="badge bg-primary-lt pn-num">×{{ item.count }}</span>{% endif %}
+            <div class="small text-secondary pn-num">{{ item.latest|date:"M j, Y" }}</div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty">
+      <div class="empty-icon"><i aria-hidden="true" class="ti ti-award"></i></div>
+      <p class="empty-title">No badges yet</p>
+      <p class="empty-subtitle text-secondary">Badges come from match results, such as a hat trick or a clean sheet.</p>
+    </div>
+  {% endif %}
+</div>

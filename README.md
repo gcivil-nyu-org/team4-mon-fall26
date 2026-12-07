@@ -110,6 +110,8 @@ Each deploy then runs `advance_season_states`. It makes an open season active on
 
 Locally: `python manage.py advance_season_states --dry-run` lists the changes and saves nothing. It also takes `--today YYYY-MM-DD`.
 
+Each deploy then runs `grant_awards`. It gives players the badges their results earn (rules in `awards/rules.py`, names in `awards/catalog.py`) and removes badges a score correction took away. Only counted matches in non-draft seasons count, and season badges (Champion, Unbeaten, Iron player) wait for the season to close. A badge earned in the last 7 days sends a notification; older ones are saved quietly, so the first run doesn't flood anyone. Run it daily next to `advance_season_states` so badges arrive soon after a score (same cron pattern, `grant_awards` in place of the command). Locally: `python manage.py grant_awards --dry-run` lists the changes and saves nothing. It also takes `--today YYYY-MM-DD` and `--no-notify`.
+
 `seed_demo_league` puts four demo teams ("Demo Violets", "Demo Bobcats", "Demo Torches", "Demo Arches") in each of this semester's seasons, with demo players as captains and roster members. It then schedules a round-robin: half the matches are played with scores, half are upcoming. It only adds what is missing and never changes existing teams or matches. Its demo rows create no notifications and no audit log rows. It needs the demo players, the seasons and the facilities, so run it last. Locally, use `--force` in place of the variable: `python manage.py seed_demo_league --force`. It also takes `--today YYYY-MM-DD`.
 
 ### Class league
@@ -133,6 +135,7 @@ chat/           team, direct and group chat, blocking, and the moderation queue
 forums/         forum topics and replies
 notifications/  in-app notifications
 audit/          audit log of League Admin changes
+awards/         badges: the catalog, the rules and the grant_awards command
 templates/      the base layout and shared partials (templates/components/)
 static/         CSS and JavaScript
 docs/           team docs (see Docs above)
