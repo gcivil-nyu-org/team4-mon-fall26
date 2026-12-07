@@ -68,6 +68,7 @@ OPEN_URLS = {
     "chat:unpin",
     "core:health",
     "core:home",
+    "core:fair",
     "facilities:detail",
     "facilities:map",
     "forums:create",
