@@ -105,11 +105,14 @@ def mvp_context(match, user, sheets, scoring=None, now=None):
         if user.pk not in played:
             return {}
         opponents = sheets[1 - played[user.pk]]
+        choices = [row.player for row in opponents.rows if row.played]
+        if not choices:
+            return {}
         return {
             "mvp_open": True,
             "mvp_closes_at": closes_at(match),
             "mvp_team": opponents.team,
-            "mvp_choices": [row.player for row in opponents.rows if row.played],
+            "mvp_choices": choices,
             "mvp_mine": next(
                 (nominee for voter, nominee in votes if voter == user.pk), None
             ),

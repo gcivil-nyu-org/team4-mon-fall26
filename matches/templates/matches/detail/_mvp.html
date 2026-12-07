@@ -1,0 +1,43 @@
+{% load ui teams_extras %}{# Match MVP vote (#368). See docs/DESIGN.md, "Match". #}
+<div class="card mb-3" id="mvp">
+  <div class="card-header">
+    <h2 class="card-title">Match MVP</h2>
+    {% if mvp_open %}<div class="card-actions small text-secondary">Voting closes <span class="pn-num">{{ mvp_closes_at|date:"D M j, g:i A" }}</span></div>{% endif %}
+  </div>
+  <div class="card-body">
+    {% if mvp_open %}
+      <form method="post" action="{% url 'matches:vote_mvp' match.pk %}" class="d-flex flex-wrap align-items-end gap-2">
+        {% csrf_token %}
+        <div class="flex-fill min-w-0">
+          <label class="form-label" for="mvp-nominee">Best player on {{ mvp_team.name }}</label>
+          <select class="form-select" id="mvp-nominee" name="nominee" required>
+            {% if not mvp_mine %}<option value="" selected disabled>Choose a player</option>{% endif %}
+            {% for player in mvp_choices %}
+              <option value="{{ player.pk }}"{% if player.pk == mvp_mine %} selected{% endif %}>{{ player|display_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="btn btn-outline-primary" type="submit"><i aria-hidden="true" class="ti ti-award me-1"></i>{% if mvp_mine %}Change vote{% else %}Vote{% endif %}</button>
+      </form>
+      <p class="small text-secondary mt-2 mb-0">{% if mvp_mine %}Your vote is in. {% endif %}Players vote for an opponent. Only the winner is shown, once voting closes.</p>
+    {% else %}
+      {% with winner=mvp_winner.player %}
+        <div class="d-flex align-items-center gap-3 min-w-0">
+          {% include "components/avatar.html" with person=winner size="md" %}
+          <div class="min-w-0">
+            <div class="subheader">Voted by the players</div>
+            {% if winner.is_active %}
+              <a class="h3 mb-0 text-reset text-break" href="{% profile_url winner %}">{{ winner|display_name }}</a>
+            {% else %}
+              <span class="h3 mb-0 text-break">{{ winner|display_name }}</span>
+            {% endif %}
+            <div class="d-flex align-items-center gap-2 small text-secondary mt-1">
+              {% include "components/team_logo.html" with team=mvp_winner.team size="xs" %}
+              <a class="text-reset" href="{% url 'teams:detail' mvp_winner.team.pk %}">{{ mvp_winner.team.name }}</a>
+            </div>
+          </div>
+        </div>
+      {% endwith %}
+    {% endif %}
+  </div>
+</div>

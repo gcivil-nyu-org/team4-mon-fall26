@@ -33,6 +33,7 @@ from .match_context import (
 )
 from .availability import availability_context
 from .models import Match, lock_facilities
+from .mvp import mvp_context
 from .reactions import reaction_summary
 from .scorekeeping import group_assigned_matches
 from .sheet_forms import MatchSheet
@@ -336,9 +337,13 @@ def match_detail(request, pk):
         for sheet, sheet_totals in zip(sheets, totals)
     ]
     leaders, comparison = [], []
+    # Picks from the loaded list: no query.
+    scoring = (
+        scoring_event_type(match.home_team.sport_id, event_types)
+        if event_types
+        else None
+    )
     if show_stats and event_types:
-        # Picks from the loaded list: no query.
-        scoring = scoring_event_type(match.home_team.sport_id, event_types)
         leaders = top_performers(sheets, event_types, scoring)
         if not any(t.leaders for t in leaders):
             leaders = []
@@ -388,6 +393,7 @@ def match_detail(request, pk):
             "comment_form": comment_form,
             "can_moderate": can_moderate(user),
             **availability_context(match, user),
+            **mvp_context(match, user, sheets, scoring),
             "nav_section": "schedule",
         },
     )

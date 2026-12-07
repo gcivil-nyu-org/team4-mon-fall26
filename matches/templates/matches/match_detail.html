@@ -48,6 +48,8 @@
 
   {% if top_performers %}{% include "matches/detail/_top_performers.html" %}{% endif %}
 
+  {% if mvp_open or mvp_winner %}{% include "matches/detail/_mvp.html" %}{% endif %}
+
   {% if periods %}
     <div class="card mb-3">
       <div class="card-header"><h2 class="card-title">Periods</h2></div>

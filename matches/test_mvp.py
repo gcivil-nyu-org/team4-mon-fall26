@@ -134,6 +134,10 @@ class BallotTests(MVPFixtures):
         MatchAppearance.objects.all().delete()
         self.assertEqual(self.context(self.alex), {})
 
+    def test_no_ballot_when_no_opponent_played(self):
+        MatchAppearance.objects.filter(team=self.away).delete()
+        self.assertEqual(self.context(self.alex), {})
+
     def test_no_winner_while_voting_is_open(self):
         for voter in (self.alex, self.sam, self.kim):
             self.vote(voter, self.jo)
@@ -280,3 +284,48 @@ class VoteViewTests(MVPFixtures):
     def test_draft_season_matches_are_404(self):
         Season.objects.filter(pk=self.season.pk).update(state=SeasonState.DRAFT)
         self.assertEqual(self.post(self.alex, self.jo).status_code, 404)
+
+
+class MatchPageTests(MVPFixtures):
+    def page(self, user):
+        self.client.force_login(user)
+        return self.client.get(reverse("matches:detail", args=[self.match.pk]))
+
+    def test_players_who_played_see_the_ballot(self):
+        response = self.page(self.alex)
+        self.assertContains(response, 'id="mvp"')
+        self.assertContains(response, "Best player on Bobcats")
+        self.assertContains(response, reverse("matches:vote_mvp", args=[self.match.pk]))
+        self.assertContains(response, f'<option value="{self.jo.pk}">')
+        self.assertNotContains(response, f'<option value="{self.sam.pk}"')
+
+    def test_the_current_vote_is_selected(self):
+        self.vote(self.alex, self.lee)
+        response = self.page(self.alex)
+        self.assertContains(response, f'<option value="{self.lee.pk}" selected>')
+        self.assertContains(response, "Change vote")
+
+    def test_others_see_nothing_while_voting_is_open(self):
+        for voter in (self.alex, self.sam, self.kim):
+            self.vote(voter, self.jo)
+        self.assertNotContains(self.page(self.bench), 'id="mvp"')
+
+    def test_everyone_sees_the_winner_after_close_and_no_counts(self):
+        end = timezone.now() - VOTE_WINDOW - HOUR
+        Match.objects.filter(pk=self.match.pk).update(starts_at=end - HOUR, ends_at=end)
+        self.jo.first_name, self.jo.last_name = "Jordan", "Oak"
+        self.jo.save()
+        for voter in (self.alex, self.sam, self.kim):
+            self.vote(voter, self.jo)
+        response = self.page(make_user("viewer"))
+        self.assertContains(response, 'id="mvp"')
+        self.assertContains(response, "Jordan Oak")
+        self.assertContains(response, reverse("profiles:detail", args=[self.jo.pk]))
+        self.assertNotContains(response, "3 votes")
+        self.assertNotContains(response, "matches/%d/mvp/" % self.match.pk)
+
+    def test_no_card_after_close_without_enough_votes(self):
+        end = timezone.now() - VOTE_WINDOW - HOUR
+        Match.objects.filter(pk=self.match.pk).update(starts_at=end - HOUR, ends_at=end)
+        self.vote(self.alex, self.jo)
+        self.assertNotContains(self.page(self.alex), 'id="mvp"')
