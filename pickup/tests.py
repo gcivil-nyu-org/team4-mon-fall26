@@ -283,3 +283,12 @@ class CreateTests(PickupFixtures):
         self.build(starts_at=start + HOUR, ends_at=start + 3 * HOUR).save()
         response = self.create()
         self.assertContains(response, "A league match uses Pier 40 at this time.")
+
+
+class LinkTests(PickupFixtures):
+    def test_schedule_and_facilities_link_to_pickup_games(self):
+        self.client.force_login(make_user("ann"))
+        for name in ("matches:schedule", "facilities:map"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertContains(response, reverse("pickup:list"))
