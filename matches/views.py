@@ -33,6 +33,7 @@ from .match_context import (
 )
 from .availability import availability_context
 from .models import Match, lock_facilities
+from .power_rankings import PROVISIONAL_UNDER, power_rankings
 from .reactions import reaction_summary
 from .scorekeeping import group_assigned_matches
 from .sheet_forms import MatchSheet
@@ -510,6 +511,27 @@ def standings_seasons(request):
         request,
         "matches/standings_seasons.html",
         {"seasons": seasons, "nav_section": "schedule"},
+    )
+
+
+@login_required
+def season_power_rankings(request, pk):
+    """The season's teams ranked by Elo rating, across divisions."""
+    season = get_object_or_404(seasons_visible_to(request.user), pk=pk)
+    return render(
+        request,
+        "matches/power_rankings.html",
+        {
+            "season": season,
+            "rows": power_rankings(season),
+            "my_team_ids": set(
+                Roster.objects.filter(
+                    player=request.user, team__season=season
+                ).values_list("team_id", flat=True)
+            ),
+            "provisional_under": PROVISIONAL_UNDER,
+            "nav_section": "schedule",
+        },
     )
 
 
