@@ -226,6 +226,18 @@ class PageTests(PickupFixtures):
         self.client.force_login(self.ann)
         self.assertEqual(self.client.get(reverse("pickup:create")).status_code, 403)
 
+    def test_joining_a_full_game_puts_you_on_the_waitlist(self):
+        join(self.game, self.ann)
+        join(self.game, self.bo)
+        self.post(self.cy, "pickup:join")
+        self.assertEqual(lineup(self.game).waitlist, [self.cy])
+
+    def test_no_leaving_a_cancelled_game(self):
+        join(self.game, self.ann)
+        cancel(self.game, self.admin)
+        self.post(self.ann, "pickup:leave")
+        self.assertTrue(self.game.rsvps.filter(user=self.ann).exists())
+
     def test_no_joining_after_kick_off(self):
         started = self.make_game(away_in=-HOUR)
         self.post(self.ann, "pickup:join", started)
