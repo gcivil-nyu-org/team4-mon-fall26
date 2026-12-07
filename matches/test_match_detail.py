@@ -261,9 +261,9 @@ class MatchDetailTests(SheetFixtures):
         with CaptureQueriesContext(connection) as captured:
             self.assertEqual(self.client.get(self.url(small)).status_code, 200)
         expected = len(captured)
-        # 20 for a player who appeared: 18 before the kudos card, which adds
-        # the match's appearances and the viewer's kudos.
-        self.assertLessEqual(expected, 20)
+        # B + 5, with B = 16 on testing: 14, plus reactions, comments, the
+        # moderator check, and the kudos card's appearances and the viewer's kudos.
+        self.assertLessEqual(expected, 21)
         self.extra_results(30)
         self.client.force_login(large_viewer)
         with self.assertNumQueries(expected):

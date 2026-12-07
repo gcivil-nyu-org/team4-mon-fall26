@@ -40,7 +40,9 @@ PREVIEW_LENGTH = 60
 
 
 def _preview(message, viewer):
-    """'You: ...' for the viewer's own message, else 'Name: ...'."""
+    """Return a preview without revealing a hidden message's author or body."""
+    if message.is_hidden:
+        return "Removed by a League Admin"
     if message.author_id == viewer.pk:
         name = "You"
     else:

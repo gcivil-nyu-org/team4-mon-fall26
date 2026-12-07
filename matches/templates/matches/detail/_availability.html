@@ -1,0 +1,46 @@
+{% load ui %}{# Availability for an upcoming match. See docs/DESIGN.md, "Match". #}
+<div class="card mb-3" id="availability">
+  <div class="card-header">
+    <h2 class="card-title">Availability</h2>
+    {% if availability_team %}<div class="card-actions small text-secondary">Only your team and League Admins see answers.</div>{% endif %}
+  </div>
+  {% if availability_team %}
+    <div class="card-body border-bottom">
+      <form method="post" action="{% url 'matches:set_availability' match.pk %}" class="d-flex flex-wrap align-items-center gap-2">
+        {% csrf_token %}
+        <span class="fw-medium me-2">Are you playing for {{ availability_team.name }}?</span>
+        <div class="btn-group" role="group" aria-label="Your availability">
+          {% for value, label in availability_choices %}
+            <button class="btn btn-outline-secondary{% if my_availability == value %} active{% endif %}" type="submit" name="status" value="{{ value }}"{% if my_availability == value %} aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>{{ label }}</button>
+          {% endfor %}
+        </div>
+        {% if not my_availability %}<span class="small text-secondary">You haven't answered yet.</span>{% endif %}
+      </form>
+    </div>
+  {% endif %}
+  {% if availability_summaries %}
+    <div class="card-body">
+      <div class="row g-3">
+        {% for summary in availability_summaries %}
+          <div class="col-md-6">
+            <div class="d-flex align-items-center gap-2 mb-2">
+              {% include "components/team_logo.html" with team=summary.team size="xs" %}
+              <span class="fw-medium text-break">{{ summary.team.name }}</span>
+              <span class="ms-auto small text-secondary pn-num">{{ summary.going|length }} of {{ summary.roster_size }} going</span>
+            </div>
+            <dl class="row small mb-0">
+              <dt class="col-4 fw-normal text-secondary">Going</dt>
+              <dd class="col-8 mb-1">{% for player in summary.going %}{{ player|display_name }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="text-secondary">–</span>{% endfor %}</dd>
+              <dt class="col-4 fw-normal text-secondary">Maybe</dt>
+              <dd class="col-8 mb-1">{% for player in summary.maybe %}{{ player|display_name }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="text-secondary">–</span>{% endfor %}</dd>
+              <dt class="col-4 fw-normal text-secondary">Can't go</dt>
+              <dd class="col-8 mb-1 pn-num">{{ summary.not_going }}</dd>
+              <dt class="col-4 fw-normal text-secondary">No answer</dt>
+              <dd class="col-8 mb-0">{% for player in summary.no_answer %}{{ player|display_name }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="text-secondary">–</span>{% endfor %}</dd>
+            </dl>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+</div>

@@ -26,10 +26,7 @@
       {% if topic.is_flagged %}
         <span class="badge bg-yellow-lt">Reported</span>
       {% elif topic.author_id != user.pk %}
-        <form method="post" action="{% url 'forums:report_topic' topic.pk %}" onsubmit="return confirm('Report this topic to League Admins?');">
-          {% csrf_token %}
-          <button class="btn btn-sm btn-ghost-secondary" type="submit"><i aria-hidden="true" class="ti ti-flag me-1"></i>Report</button>
-        </form>
+        <a class="btn btn-sm btn-ghost-secondary" href="{% url 'forums:report_topic' topic.pk %}"><i aria-hidden="true" class="ti ti-flag me-1"></i>Report</a>
       {% endif %}
     </div>
   </div>
@@ -53,10 +50,7 @@
               {% if reply.is_flagged %}
                 <span class="badge bg-yellow-lt">Reported</span>
               {% elif reply.author_id != user.pk %}
-                <form method="post" action="{% url 'forums:report_reply' topic.pk reply.pk %}" onsubmit="return confirm('Report this reply to League Admins?');">
-                  {% csrf_token %}
-                  <button class="btn btn-sm btn-ghost-secondary" type="submit"><i aria-hidden="true" class="ti ti-flag me-1"></i>Report</button>
-                </form>
+                <a class="btn btn-sm btn-ghost-secondary" href="{% url 'forums:report_reply' topic.pk reply.pk %}"><i aria-hidden="true" class="ti ti-flag me-1"></i>Report</a>
               {% endif %}
               {% if can_moderate %}
                 <form method="post" action="{% url 'forums:delete_reply' topic.pk reply.pk %}" onsubmit="return confirm('Delete this reply?');">
