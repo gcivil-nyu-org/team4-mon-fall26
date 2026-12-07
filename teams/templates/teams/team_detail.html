@@ -48,6 +48,20 @@
     {% endif %}
   </div>
 
+  {% if announcement %}
+    <div class="card mb-3" id="announcement">
+      <div class="card-body d-flex align-items-start gap-3">
+        <span class="avatar avatar-sm rounded-circle bg-primary-lt" aria-hidden="true"><i class="ti ti-pin"></i></span>
+        <div class="flex-fill min-w-0">
+          <div class="subheader">Captain's announcement</div>
+          <div class="small text-secondary">{{ announcement.author|display_name }} · {{ announcement.created_at|date:"M j, Y g:i a" }}</div>
+          <div class="mt-1 text-break">{{ announcement.body|linebreaksbr }}</div>
+        </div>
+        <a class="btn btn-sm btn-ghost-secondary" href="{% url 'chat:thread' team.pk %}">Team chat</a>
+      </div>
+    </div>
+  {% endif %}
+
   <div class="row row-cards">
     <div class="col-lg-8">
       <div class="card mb-3">
