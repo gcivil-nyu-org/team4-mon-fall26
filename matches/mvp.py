@@ -63,27 +63,34 @@ def counted_votes(votes, played):
     ]
 
 
-def pick_winner(sheets, votes, scoring=None):
-    """The MVPResult for counted votes, or None under MIN_VOTES."""
+def best_nominee(votes, scored, users):
+    """The winning nominee's pk for counted votes, or None under MIN_VOTES.
+
+    Most votes, then the higher scoring stat (`scored`: pk -> value), then
+    name (`users`: pk -> user). The match page and the season tally share it.
+    """
     if len(votes) < MIN_VOTES:
         return None
     tally = {}
     for _, nominee in votes:
         tally[nominee] = tally.get(nominee, 0) + 1
-    rows = {
-        row.player.pk: (row, sheet.team)
-        for sheet in sheets
-        for row in sheet.rows
-        if row.player.pk in tally
+    return min(
+        tally,
+        key=lambda pk: (-tally[pk], -scored.get(pk, 0), *_name_key(users[pk])),
+    )
+
+
+def pick_winner(sheets, votes, scoring=None):
+    """The MVPResult for counted votes, or None under MIN_VOTES."""
+    rows = {row.player.pk: (row, sheet.team) for sheet in sheets for row in sheet.rows}
+    scored = {
+        pk: row.stats.get(scoring.pk, 0) if scoring is not None else 0
+        for pk, (row, _) in rows.items()
     }
-
-    def rank(pk):
-        row = rows[pk][0]
-        scored = row.stats.get(scoring.pk, 0) if scoring is not None else 0
-        return (-tally[pk], -scored, *_name_key(row.player))
-
-    best = min(tally, key=rank)
-    return MVPResult(rows[best][0].player, rows[best][1])
+    best = best_nominee(
+        votes, scored, {pk: row.player for pk, (row, _) in rows.items()}
+    )
+    return MVPResult(rows[best][0].player, rows[best][1]) if best is not None else None
 
 
 def mvp_context(match, user, sheets, scoring=None, now=None):
