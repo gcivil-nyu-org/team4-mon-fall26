@@ -217,7 +217,9 @@ def season_mvps(season, now=None):
         return []
     most = max(awards.values())
     top = [key for key, n in awards.items() if n == most]
-    team_objects = Team.objects.in_bulk({team for _, team in top})
+    team_objects = Team.objects.select_related("sport").in_bulk(
+        {team for _, team in top}
+    )
     return sorted(
         (SeasonMVP(users[player], team_objects[team], most) for player, team in top),
         key=lambda row: _name_key(row.player),

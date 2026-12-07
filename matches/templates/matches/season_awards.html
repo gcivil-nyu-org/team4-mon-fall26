@@ -42,6 +42,33 @@
     </div>
   {% endif %}
 
+  <div class="card mb-3" id="season-mvp">
+    <div class="card-header">
+      <h3 class="card-title">Season MVP</h3>
+      <div class="card-actions small text-secondary">Most Match MVP awards, voted by opponents.</div>
+    </div>
+    {% if season_mvps %}
+      <div class="list-group list-group-flush">
+        {% for row in season_mvps %}
+          <div class="list-group-item d-flex align-items-center gap-3{% if row.player.pk == user.pk %} pn-row-me{% endif %}">
+            {% include "components/avatar.html" with person=row.player size="md" %}
+            <div class="flex-fill min-w-0">
+              {% if row.player.is_active %}<a class="text-reset fw-medium" href="{% profile_url row.player %}">{{ row.player|display_name }}</a>{% else %}<span class="fw-medium">{{ row.player|display_name }}</span>{% endif %}
+              <div class="small text-secondary">{% include "components/team_link.html" with team=row.team size="xs" %}</div>
+            </div>
+            <div class="text-end"><div class="h2 mb-0 pn-num">{{ row.awards }}</div><div class="small text-secondary">Match MVP{{ row.awards|pluralize }}</div></div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">
+        <div class="empty-icon"><i aria-hidden="true" class="ti ti-award"></i></div>
+        <p class="empty-title">No Match MVP yet</p>
+        <p class="empty-subtitle text-secondary">A Match MVP is named once a match's vote closes with at least 3 votes.</p>
+      </div>
+    {% endif %}
+  </div>
+
   <div class="card mb-3">
     <div class="card-header"><h3 class="card-title">Stat leaders</h3></div>
     {% if stat_awards %}

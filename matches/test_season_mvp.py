@@ -2,6 +2,9 @@
 
 import datetime
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils import timezone
 
 from profiles.models import PlayerProfile
@@ -113,3 +116,38 @@ class SeasonMVPTests(MatchFixtures):
             self.sweep(self.bobcats[1])
         with self.assertNumQueries(8):
             season_mvps(self.season)
+
+
+class AwardsPageTests(SeasonMVPTests):
+    def page(self):
+        self.client.force_login(self.violets[1])
+        return self.client.get(reverse("matches:season_awards", args=[self.season.pk]))
+
+    def test_shows_the_season_mvp_with_their_award_count(self):
+        alex = self.violets[0]
+        alex.first_name, alex.last_name = "Alex", "Lee"
+        alex.save()
+        self.sweep(alex)
+        self.sweep(alex)
+        response = self.page()
+        self.assertContains(response, 'id="season-mvp"')
+        self.assertContains(response, "Alex Lee")
+        self.assertContains(response, "Match MVPs")
+        self.assertEqual(response.context["season_mvps"][0].awards, 2)
+
+    def test_empty_state(self):
+        self.assertContains(self.page(), "No Match MVP yet")
+
+    def test_query_count_does_not_grow(self):
+        EventType.objects.create(sport=self.soccer, name="Goals", is_scoring=True)
+        # Past the iron-player minimum, so that award's lookups run both times.
+        for _ in range(5):
+            self.sweep(self.violets[0])
+        self.client.force_login(self.violets[1])
+        url = reverse("matches:season_awards", args=[self.season.pk])
+        with CaptureQueriesContext(connection) as small:
+            self.client.get(url)
+        for _ in range(5):
+            self.sweep(self.bobcats[2])
+        with self.assertNumQueries(len(small)):
+            self.client.get(url)

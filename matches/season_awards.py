@@ -15,6 +15,7 @@ from teams.models import Sport, Team
 
 from .leaderboards import player_leaderboards
 from .models import MatchAppearance
+from .mvp import season_mvps
 from .standings import compute_standings, counted_matches
 
 IRON_MIN_MATCHES = 5
@@ -51,6 +52,7 @@ def season_awards(user, season):
         "runner_up": standings[1] if len(standings) > 1 else None,
         "stat_awards": stat_awards,
         "iron_players": iron_players(season),
+        "season_mvps": season_mvps(season),
     }
 
 
