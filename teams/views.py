@@ -505,6 +505,13 @@ def free_agent_pool(request):
         .order_by("season__start_date", "season__name")
     )
     form = FreeAgentRequestForm(request.POST or None, user=request.user)
+    if request.method == "GET":
+        season_id = request.GET.get("season", "")
+        if (
+            season_id.isdecimal()
+            and form.fields["season"].queryset.filter(pk=season_id).exists()
+        ):
+            form.initial["season"] = season_id
 
     if request.method == "POST" and form.is_valid():
         selected_season = form.cleaned_data["season"]

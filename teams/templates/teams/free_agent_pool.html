@@ -7,12 +7,13 @@
       <h1>Free agent pool</h1>
       <div class="page-meta">Request placement with a team in an active season.</div>
     </div>
-    {% if user.is_superuser or user|has_account_role:"League Admin" %}
-      <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-secondary" href="{% url 'core:fair' %}">Intramural fair</a>
+      {% if user.is_superuser or user|has_account_role:"League Admin" %}
         <a class="btn btn-outline-secondary" href="{% url 'teams:manage_divisions' %}">Manage divisions</a>
         <a class="btn btn-outline-secondary" href="{% url 'teams:manage_free_agents' %}">Manage placement</a>
-      </div>
-    {% endif %}
+      {% endif %}
+    </div>
   </div>
 
   <div class="row row-cards">
