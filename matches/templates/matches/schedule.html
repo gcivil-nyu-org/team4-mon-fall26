@@ -8,6 +8,7 @@
       <div class="page-meta">Every match you can see. Times are New York time.</div>
     </div>
     <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-secondary" href="{% url 'pickup:list' %}"><i aria-hidden="true" class="ti ti-run me-1"></i>Pickup games</a>
       <a class="btn btn-outline-secondary" href="{% url 'matches:calendar' %}" title="Your teams' upcoming matches, for Google, Apple or Outlook Calendar"><i aria-hidden="true" class="ti ti-calendar-plus me-1"></i>Add to calendar</a>
       {# A link, not a checkbox: it applies at once with no JavaScript. #}
       <a class="btn btn-outline-secondary{% if mine %} active{% endif %}" href="{{ mine_link }}"><i aria-hidden="true" class="ti {% if mine %}ti-square-check{% else %}ti-square{% endif %} me-1"></i>My teams{% if mine %}<span class="visually-hidden">, on</span>{% endif %}</a>

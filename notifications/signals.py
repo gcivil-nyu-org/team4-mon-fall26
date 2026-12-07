@@ -26,6 +26,7 @@ from awards.grant import NOTIFY_WITHIN, awards_granted
 from chat.signals import announcement_pinned
 from core.names import display_name
 from matches.models import Match
+from pickup import signals as pickup_signals
 from profiles.models import Kudos
 from teams.models import Roster, Team, TeamFollow
 
@@ -337,4 +338,27 @@ def captain_changed_handler(sender, new_captain, former_captain, team, **kwargs)
         {new_captain.pk},
         f"{display_name(former_captain)} made you captain of {team}.",
         reverse("teams:detail", args=[team.pk]),
+    )
+
+
+def _pickup_when(game):
+    return date_format(timezone.localtime(game.starts_at), "D M j g:i A")
+
+
+@receiver(pickup_signals.promoted, dispatch_uid="notify-pickup-promoted")
+def pickup_promoted_handler(sender, game, user, **kwargs):
+    """A spot opened and the first waitlisted player is now going (#381)."""
+    _notify_ids(
+        {user.pk},
+        f"A spot opened: you're going to {game.title}, {_pickup_when(game)}.",
+        reverse("pickup:detail", args=[game.pk]),
+    )
+
+
+@receiver(pickup_signals.cancelled, dispatch_uid="notify-pickup-cancelled")
+def pickup_cancelled_handler(sender, game, user_ids, **kwargs):
+    _notify_ids(
+        user_ids,
+        f"Cancelled: {game.title}, {_pickup_when(game)} at {game.facility}.",
+        reverse("pickup:detail", args=[game.pk]),
     )
