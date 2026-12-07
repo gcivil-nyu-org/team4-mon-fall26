@@ -1,0 +1,22 @@
+{# Prediction for an upcoming match, from power rankings (#370). See docs/DESIGN.md, "Match". #}
+<div class="card mb-3" id="prediction">
+  <div class="card-header">
+    <h2 class="card-title">Prediction</h2>
+    <div class="card-actions"><a class="btn btn-sm btn-ghost-secondary" href="{% url 'matches:power_rankings' match.season_id %}"><i aria-hidden="true" class="ti ti-chart-line me-1"></i>Power rankings</a></div>
+  </div>
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-baseline gap-3 mb-1">
+      <span class="d-inline-flex align-items-center gap-2 min-w-0"><span class="pn-legend bg-primary" aria-hidden="true"></span><span class="text-break">{{ match.home_team.name }}</span> <span class="pn-num{% if prediction.favourite == match.home_team %} fw-bold{% endif %}">{{ prediction.home_pct }}%</span></span>
+      <span class="d-inline-flex align-items-center gap-2 min-w-0 text-end"><span class="pn-num{% if prediction.favourite == match.away_team %} fw-bold{% endif %}">{{ prediction.away_pct }}%</span> <span class="text-break">{{ match.away_team.name }}</span><span class="pn-legend pn-bar-away" aria-hidden="true"></span></span>
+    </div>
+    <div class="progress progress-sm" aria-hidden="true">
+      <div class="progress-bar bg-primary" style="width: {{ prediction.home_pct }}%"></div>
+      <div class="progress-bar pn-bar-away" style="width: {{ prediction.away_pct }}%"></div>
+    </div>
+    <p class="small text-secondary mt-2 mb-0">
+      {% if prediction.favourite %}{{ prediction.favourite.name }} are favoured.{% else %}An even call.{% endif %}
+      From each team's power-ranking rating; a draw counts as half a win.
+      {% if prediction.provisional %}<span class="badge bg-yellow-lt ms-1">Provisional</span> A team has played fewer than 5 games.{% endif %}
+    </p>
+  </div>
+</div>
