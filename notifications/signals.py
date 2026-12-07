@@ -25,6 +25,7 @@ from accounts.roles import LEAGUE_ADMIN_ROLE, SCOREKEEPER_ROLE
 from awards.grant import NOTIFY_WITHIN, awards_granted
 from core.names import display_name
 from matches.models import Match
+from profiles.models import Kudos
 from teams.models import Roster, Team
 
 score_recorded = Signal()
@@ -284,6 +285,20 @@ def awards_granted_handler(sender, awards, today, **kwargs):
             for award in awards
             if award.earned_on >= since
         ]
+    )
+
+
+@receiver(post_save, sender=Kudos, dispatch_uid="notify-kudos-received")
+def kudos_received(sender, instance, created, **kwargs):
+    """Tell the receiver who thanked them, and for what."""
+    if not created:
+        return
+    tag = f" for {instance.get_tag_display().lower()}" if instance.tag else ""
+    verb = f"{display_name(instance.giver)} gave you kudos{tag} in {instance.match}."
+    _notify_ids(
+        {instance.receiver_id},
+        verb,
+        reverse("matches:detail", args=[instance.match_id]),
     )
 
 

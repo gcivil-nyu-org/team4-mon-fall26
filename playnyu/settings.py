@@ -80,6 +80,7 @@ INSTALLED_APPS = [
     "forums",
     "audit",
     "awards",
+    "sportsmanship",
 ]
 
 MIDDLEWARE = [

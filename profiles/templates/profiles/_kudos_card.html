@@ -1,0 +1,39 @@
+{% load ui %}{# Match page: give one kudos. See docs/DESIGN.md, "Match". #}
+{% if state %}
+  <div class="card mt-3" id="kudos">
+    <div class="card-header">
+      <h2 class="card-title">Kudos</h2>
+      <div class="card-actions small text-secondary">Thank one teammate who played with you.</div>
+    </div>
+    <div class="card-body">
+      {% if state.given %}
+        <p class="mb-0">You gave kudos to <span class="fw-medium">{{ state.given.receiver|display_name }}</span>{% if state.given.tag %} for {{ state.given.get_tag_display|lower }}{% endif %}.</p>
+      {% elif not state.is_open %}
+        <p class="mb-0 text-secondary">Kudos for this match have closed.</p>
+      {% elif not state.teammates %}
+        <p class="mb-0 text-secondary">No teammates played in this match.</p>
+      {% else %}
+        <form method="post" action="{% url 'profiles:give_kudos' match.pk %}" class="row g-2 align-items-end">
+          <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+          <div class="col-sm-5">
+            <label class="form-label" for="kudos-receiver">Teammate</label>
+            <select class="form-select" id="kudos-receiver" name="receiver" required>
+              <option value="">Choose a teammate</option>
+              {% for player in state.teammates %}<option value="{{ player.pk }}">{{ player|display_name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-4">
+            <label class="form-label" for="kudos-tag">For (optional)</label>
+            <select class="form-select" id="kudos-tag" name="tag">
+              <option value="">No tag</option>
+              {% for value, label in state.tags %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-3">
+            <button class="btn btn-outline-primary w-100" type="submit"><i aria-hidden="true" class="ti ti-heart-handshake me-1"></i>Give kudos</button>
+          </div>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+{% endif %}

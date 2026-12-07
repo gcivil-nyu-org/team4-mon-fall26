@@ -1,0 +1,16 @@
+{# Profile: kudos totals only, never who gave them. See docs/DESIGN.md, "Profile". #}
+<div class="card mb-3" id="kudos">
+  <div class="card-header">
+    <h3 class="card-title">Kudos</h3>
+    <div class="card-actions"><span class="h3 mb-0 pn-num">{{ totals.total }}</span><span class="visually-hidden"> kudos received</span></div>
+  </div>
+  {% if totals.tags %}
+    <div class="card-body d-flex flex-wrap gap-2">
+      {% for label, count in totals.tags %}
+        <span class="badge bg-primary-lt">{{ label }} <span class="pn-num">{{ count }}</span></span>
+      {% endfor %}
+    </div>
+  {% elif not totals.total %}
+    <div class="card-body small text-secondary">No kudos yet. Teammates give kudos after a match.</div>
+  {% endif %}
+</div>
