@@ -161,6 +161,21 @@ class PlayerOfWeekTests(MatchFixtures):
         )
         self.assertIsNone(self.pick())
 
+    def test_no_pick_when_every_game_is_the_same(self):
+        alex, sam = self.person("alex", self.home), self.person("sam", self.away)
+        self.game(
+            day(17), self.home, self.away, [(alex, self.home, 2), (sam, self.away, 2)]
+        )
+        self.assertIsNone(self.pick())
+
+    def test_stats_without_appearances_are_ignored(self):
+        alex, sam = self.person("alex", self.home), self.person("sam", self.away)
+        match = self.game(
+            day(17), self.home, self.away, [(alex, self.home, 2), (sam, self.away, 1)]
+        )
+        MatchAppearance.objects.filter(match=match).delete()
+        self.assertIsNone(self.pick())
+
     def test_query_count_is_fixed(self):
         alex, sam = self.person("alex", self.home), self.person("sam", self.away)
         self.game(
