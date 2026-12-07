@@ -81,6 +81,7 @@ INSTALLED_APPS = [
     "audit",
     "awards",
     "sportsmanship",
+    "pickup",
 ]
 
 MIDDLEWARE = [
