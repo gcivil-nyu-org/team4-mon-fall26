@@ -90,8 +90,16 @@ def _match_link(match):
     return f"{reverse('matches:schedule')}?season={match.season_id}"
 
 
+def _match_member_ids(match):
+    """Both teams' roster players and captains, in one query."""
+    teams = (match.home_team, match.away_team)
+    ids = set(Roster.objects.filter(team__in=teams).values_list("player_id", flat=True))
+    ids.update(team.captain_id for team in teams if team.captain_id)
+    return ids
+
+
 def _notify_match_teams(match, verb, link=""):
-    ids = _team_member_ids(match.home_team) | _team_member_ids(match.away_team)
+    ids = _match_member_ids(match)
     _notify_ids(ids, verb, link or _match_link(match))
     return ids
 
