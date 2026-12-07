@@ -3,7 +3,10 @@
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 
+from matches.models import Match
 from matches.tests import MatchFixtures, make_user
+from notifications.models import Notification
+from notifications.signals import muted, score_recorded
 
 from .models import Roster, Season, TeamFollow
 from .season_rules import SeasonState
@@ -97,3 +100,49 @@ class TeamPageTests(FollowFixtures):
             html=False,
         )
         self.assertNotContains(response, "Fiona")
+
+
+class ResultNotificationTests(FollowFixtures):
+    def setUp(self):
+        super().setUp()
+        self.match = self.build()
+        self.match.save()
+        Notification.objects.all().delete()
+
+    def score(self, home=2, away=1):
+        self.match.home_score, self.match.away_score = home, away
+        self.match.save()
+
+    def test_followers_get_the_final_score_and_the_match_page(self):
+        TeamFollow.objects.create(team=self.away, user=self.fan)
+        self.score()
+        notice = Notification.objects.get(recipient=self.fan)
+        self.assertEqual(notice.verb, "Final score: Violets 2 – 1 Bobcats")
+        self.assertEqual(notice.link, reverse("matches:detail", args=[self.match.pk]))
+
+    def test_members_who_follow_get_one_notice(self):
+        TeamFollow.objects.create(team=self.away, user=self.member)
+        self.score()
+        self.assertEqual(Notification.objects.filter(recipient=self.member).count(), 1)
+
+    def test_only_the_first_result_notifies(self):
+        TeamFollow.objects.create(team=self.home, user=self.fan)
+        self.score()
+        self.score(3, 1)
+        self.assertEqual(Notification.objects.filter(recipient=self.fan).count(), 1)
+
+    def test_other_teams_followers_hear_nothing(self):
+        TeamFollow.objects.create(team=self.hoops_team, user=self.fan)
+        self.score()
+        self.assertFalse(Notification.objects.filter(recipient=self.fan).exists())
+
+    def test_seed_scripts_notify_nobody(self):
+        TeamFollow.objects.create(team=self.home, user=self.fan)
+        with muted():
+            self.score()
+        self.assertFalse(Notification.objects.exists())
+
+    def test_the_score_signal_reaches_followers(self):
+        TeamFollow.objects.create(team=self.home, user=self.fan)
+        score_recorded.send(sender=Match, match=self.match, home_score=1, away_score=0)
+        self.assertTrue(Notification.objects.filter(recipient=self.fan).exists())
