@@ -2,6 +2,8 @@
 
 import datetime
 
+from django.urls import reverse
+
 from profiles.models import PlayerProfile
 from teams.models import EventType, Roster, Season
 from teams.season_rules import SeasonState
@@ -164,7 +166,7 @@ class PlayerOfWeekTests(MatchFixtures):
         self.game(
             day(17), self.home, self.away, [(alex, self.home, 2), (sam, self.away, 0)]
         )
-        with self.assertNumQueries(6):
+        with self.assertNumQueries(5):
             self.pick()
         for d in (2, 3, 9, 10, 18, 19):
             self.game(
@@ -173,5 +175,29 @@ class PlayerOfWeekTests(MatchFixtures):
                 self.away,
                 [(alex, self.home, 1), (sam, self.away, 1)],
             )
-        with self.assertNumQueries(6):
+        with self.assertNumQueries(5):
             self.pick()
+
+
+class HomePanelTests(PlayerOfWeekTests):
+    def dashboard(self):
+        self.client.force_login(self.viewer)
+        return self.client.get(reverse("core:home"))
+
+    def test_shows_last_weeks_pick(self):
+        alex, sam = self.person("alex", self.home), self.person("sam", self.away)
+        start, _ = last_full_week()
+        match = self.game(
+            start + datetime.timedelta(days=2, hours=18),
+            self.home,
+            self.away,
+            [(alex, self.home, 3), (sam, self.away, 0)],
+        )
+        response = self.dashboard()
+        self.assertContains(response, 'id="player-of-week"')
+        self.assertContains(response, "Alex")
+        self.assertContains(response, "Goals vs Bobcats")
+        self.assertContains(response, reverse("matches:detail", args=[match.pk]))
+
+    def test_no_panel_without_a_pick(self):
+        self.assertNotContains(self.dashboard(), 'id="player-of-week"')

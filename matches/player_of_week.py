@@ -89,14 +89,12 @@ def sport_spread(matches, scoring):
 
 
 def player_of_the_week(user, now=None):
-    """The PlayerOfWeek for the last full week, or None. Six queries."""
+    """The PlayerOfWeek for the last full week, or None. Five queries."""
     start, end = last_full_week(now)
     visible = counted_matches().filter(season__in=seasons_visible_to(user))
     week = visible.filter(starts_at__gte=start, starts_at__lt=end)
-    sport_ids = set(
-        week.values_list("home_team__sport_id", flat=True).distinct().order_by()
-    )
-    scoring = scoring_event_types(sport_ids)
+    # A subquery, so the week's sports cost no query of their own.
+    scoring = scoring_event_types(week.values("home_team__sport_id"))
     if not scoring:
         return None
     spread = sport_spread(

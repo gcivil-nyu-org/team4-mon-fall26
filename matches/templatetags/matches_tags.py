@@ -26,3 +26,11 @@ def recent_recaps_panel(context):
 
     user = context["request"].user
     return {"recaps": recaps_for(recent_results(user)[:PANEL_LIMIT])}
+
+
+@register.inclusion_tag("matches/dashboard/_player_of_week.html", takes_context=True)
+def player_of_week_panel(context):
+    """The dashboard panel: last week's best game (#379), or nothing."""
+    from matches.player_of_week import player_of_the_week
+
+    return {"pick": player_of_the_week(context["request"].user)}
