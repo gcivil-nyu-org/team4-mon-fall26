@@ -94,6 +94,7 @@ OPEN_URLS = {
     "profiles:create",
     "profiles:detail",
     "profiles:edit",
+    "profiles:give_kudos",
     "teams:add_player",
     "teams:cancel_free_agent_request",
     "teams:create",

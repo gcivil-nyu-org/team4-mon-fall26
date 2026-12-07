@@ -24,6 +24,7 @@ from accounts.role_admin import role_changed
 from accounts.roles import LEAGUE_ADMIN_ROLE, SCOREKEEPER_ROLE
 from core.names import display_name
 from matches.models import Match
+from profiles.models import Kudos
 from teams.models import Roster, Team
 
 score_recorded = Signal()
@@ -263,6 +264,20 @@ def role_changed_handler(sender, user, role, granted, actor, **kwargs):
     else:
         return
     _notify_ids({user.pk}, verb, link)
+
+
+@receiver(post_save, sender=Kudos, dispatch_uid="notify-kudos-received")
+def kudos_received(sender, instance, created, **kwargs):
+    """Tell the receiver who thanked them, and for what."""
+    if not created:
+        return
+    tag = f" for {instance.get_tag_display().lower()}" if instance.tag else ""
+    verb = f"{display_name(instance.giver)} gave you kudos{tag} in {instance.match}."
+    _notify_ids(
+        {instance.receiver_id},
+        verb,
+        reverse("matches:detail", args=[instance.match_id]),
+    )
 
 
 @receiver(captain_changed, dispatch_uid="notify-captain-changed")

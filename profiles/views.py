@@ -1,18 +1,22 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.http import require_POST
 
+from core.names import display_name
 from core.templatetags.ui import ordinal
+from matches.models import Match
 from matches.schedule import seasons_visible_to
 from matches.standings import standings_by_team, team_records
 from matches.stats import player_recent_lines, player_season_stats
 from teams.season_rules import SeasonState
 
 from .forms import ProfileForm
+from .kudos import give_kudos
 from .models import PlayerProfile
 
 
@@ -125,3 +129,22 @@ def create_profile(request):
             "rejected": "created",
         },
     )
+
+
+@login_required
+@require_POST
+def give_kudos_view(request, match_pk):
+    """Give one kudos to a teammate from the match page."""
+    match = get_object_or_404(
+        Match.objects.filter(season__in=seasons_visible_to(request.user)),
+        pk=match_pk,
+    )
+    try:
+        kudos = give_kudos(
+            match, request.user, request.POST.get("receiver"), request.POST.get("tag")
+        )
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+    else:
+        messages.success(request, f"Kudos sent to {display_name(kudos.receiver)}.")
+    return redirect(reverse("matches:detail", args=[match.pk]) + "#kudos")

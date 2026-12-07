@@ -33,3 +33,54 @@ class PlayerProfile(models.Model):
 
     def __str__(self):
         return f"Profile of {display_name(self.user)}"
+
+
+class Kudos(models.Model):
+    """One player's thanks to a teammate who played with them in one match.
+
+    One per giver per match. Both players appeared for the same team.
+    """
+
+    class Tag(models.TextChoices):
+        HUSTLE = "hustle", "Hustle"
+        DEFENCE = "defence", "Great defence"
+        TEAMWORK = "teamwork", "Teamwork"
+        LEADERSHIP = "leadership", "Leadership"
+        SPORTSMANSHIP = "sportsmanship", "Sportsmanship"
+
+    match = models.ForeignKey(
+        "matches.Match", on_delete=models.CASCADE, related_name="kudos"
+    )
+    team = models.ForeignKey(
+        "teams.Team", on_delete=models.CASCADE, related_name="kudos"
+    )
+    giver = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="kudos_given",
+    )
+    receiver = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="kudos_received",
+    )
+    tag = models.CharField(max_length=20, choices=Tag.choices, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = "kudos"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match", "giver"], name="one_kudos_per_giver_per_match"
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(giver=models.F("receiver")),
+                name="kudos_not_to_self",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{display_name(self.giver)} to {display_name(self.receiver)} "
+            f"in {self.match}"
+        )
