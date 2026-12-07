@@ -1,0 +1,20 @@
+{% load ui teams_extras %}{# Home: last week's best game (#379). See docs/DESIGN.md, "Home / dashboard panels". #}
+{% if pick %}
+  <div class="card" id="player-of-week">
+    <div class="card-header">
+      <h3 class="card-title">Player of the week</h3>
+      <div class="card-actions small text-secondary">Week of <span class="pn-num">{{ pick.week_start|date:"M j" }}</span></div>
+    </div>
+    <div class="card-body">
+      <div class="d-flex align-items-center gap-3 min-w-0">
+        {% include "components/avatar.html" with person=pick.player size="md" %}
+        <div class="min-w-0">
+          {% if pick.player.is_active %}<a class="fw-medium text-reset text-break" href="{% profile_url pick.player %}">{{ pick.player|display_name }}</a>{% else %}<span class="fw-medium text-break">{{ pick.player|display_name }}</span>{% endif %}
+          <div class="small text-secondary">{% include "components/team_link.html" with team=pick.team size="xs" %}</div>
+        </div>
+      </div>
+      <a class="d-block mt-3 text-reset" href="{% url 'matches:detail' pick.match.pk %}"><span class="h2 pn-num">{{ pick.value }}</span> {{ pick.event_type.name }} vs {{ pick.opponent.name }}</a>
+      <p class="small text-secondary mt-2 mb-0">The best game of the week, measured against each sport's usual numbers.</p>
+    </div>
+  </div>
+{% endif %}

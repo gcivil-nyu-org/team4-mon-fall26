@@ -325,4 +325,6 @@ class DashboardQueryCountTests(DashboardMatchFixtures):
         for day in range(1, 7):
             self.add_match(start=24 * day)
             self.add_result(day, 0, start=-24 * day)
-        self.assertLessEqual(self.count_queries(), 25)
+        # 26: the Player of the week panel (#379) adds its role check and
+        # scoring-stat lookup; with scoring stats it runs five queries in all.
+        self.assertLessEqual(self.count_queries(), 26)
