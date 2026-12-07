@@ -43,6 +43,8 @@
         <button class="btn btn-outline-danger" type="button" disabled title="Rosters are locked once the season starts.">Leave team</button>
       {% endif %}
     </div>
+    {% else %}
+      {% load follow_tags %}{% follow_button team %}
     {% endif %}
   </div>
 
@@ -161,6 +163,7 @@
             <dt class="col-5 fw-normal text-secondary">Position</dt><dd class="col-7 pn-num">{% if standing %}{{ standing.position|ordinal }} of {{ standing.of }}{% if standing.division_position %} · {{ standing.division_position|ordinal }} in {{ team.division.name }}{% endif %}{% else %}–{% endif %}</dd>
             {% if team_form %}<dt class="col-5 fw-normal text-secondary">Last {{ team_form|length }}</dt><dd class="col-7 d-flex flex-wrap gap-1">{% for f in team_form %}{% include "components/form_chip.html" %}{% endfor %}</dd>{% endif %}
             {% load sportsmanship_tags %}{% team_sportsmanship team %}
+            {% load follow_tags %}{% follower_count team as followers %}<dt class="col-5 fw-normal text-secondary">Followers</dt><dd class="col-7 pn-num">{{ followers }}</dd>
             <dt class="col-5 fw-normal text-secondary">Created</dt><dd class="col-7">{{ team.created_at|date:"M j, Y" }}</dd>
           </dl>
           <div class="d-flex justify-content-between small mb-1">

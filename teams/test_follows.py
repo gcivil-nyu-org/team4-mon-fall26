@@ -58,3 +58,42 @@ class ToggleFollowTests(FollowFixtures):
         self.assertEqual(self.client.get(url).status_code, 405)
         self.client.logout()
         self.assertIn("login", self.client.post(url)["Location"])
+
+
+class TeamPageTests(FollowFixtures):
+    def page(self, user):
+        self.client.force_login(user)
+        return self.client.get(reverse("teams:detail", args=[self.home.pk]))
+
+    def test_non_members_get_a_follow_button(self):
+        response = self.page(self.fan)
+        self.assertContains(response, reverse("teams:follow", args=[self.home.pk]))
+        self.assertContains(response, 'aria-pressed="false"')
+        self.assertContains(response, "Follow</button>")
+
+    def test_followers_see_following(self):
+        TeamFollow.objects.create(team=self.home, user=self.fan)
+        response = self.page(self.fan)
+        self.assertContains(response, "Following</button>")
+        self.assertContains(response, 'aria-pressed="true"')
+
+    def test_members_get_no_button(self):
+        for user in (self.member, self.player):
+            response = self.page(user)
+            self.assertNotContains(
+                response, reverse("teams:follow", args=[self.home.pk])
+            )
+
+    def test_shows_the_count_never_the_names(self):
+        self.fan.first_name, self.fan.last_name = "Fiona", "Fanning"
+        self.fan.save()
+        TeamFollow.objects.create(team=self.home, user=self.fan)
+        TeamFollow.objects.create(team=self.home, user=make_user("other"))
+        response = self.page(self.member)
+        self.assertContains(
+            response,
+            '<dt class="col-5 fw-normal text-secondary">Followers</dt>'
+            '<dd class="col-7 pn-num">2</dd>',
+            html=False,
+        )
+        self.assertNotContains(response, "Fiona")
