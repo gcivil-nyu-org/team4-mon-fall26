@@ -32,6 +32,8 @@ urlpatterns = [
     path("notifications/", include("notifications.urls")),
     path("chat/", include("chat.urls")),
     path("forums/", include("forums.urls")),
+    path("sportsmanship/", include("sportsmanship.urls")),
+    path("pickup/", include("pickup.urls")),
     path("facilities/", include("facilities.urls")),
     path("", include("core.urls")),
 ]

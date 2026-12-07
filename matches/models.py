@@ -229,9 +229,17 @@ class Match(models.Model):
         return self.starts_at <= timezone.now()
 
     @property
+    def can_record_score(self):
+        """A League Admin enters a result once the match starts.
+
+        A stored result can always be corrected, also when the match was moved.
+        """
+        return self.can_change and (self.has_started or self.has_result)
+
+    @property
     def can_submit_score(self):
-        """A scorekeeper reports a result, so the match must have started."""
-        return self.can_change and self.has_started
+        """A scorekeeper submits a result once. Later only an admin corrects it."""
+        return self.can_record_score and not self.has_result
 
     def cancel(self):
         self.status = self.Status.CANCELLED
@@ -404,9 +412,149 @@ class MatchComment(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     # Set by a user's report. A League Admin clears it in the moderation queue.
     is_flagged = models.BooleanField(default=False)
+    report_reason = models.CharField(max_length=300, blank=True, default="")
 
     class Meta:
         ordering = ["created_at", "pk"]
 
     def __str__(self):
         return f"{display_name(self.author)} on {self.match}: {self.body[:40]}"
+
+
+class MatchReaction(models.Model):
+    """A viewer's quick reaction to a completed match."""
+
+    class Kind(models.TextChoices):
+        CHEER = "cheer", "Cheer"
+        GREAT_PLAY = "great_play", "Great play"
+        HUSTLE = "hustle", "Hustle"
+
+    match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="reactions")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="match_reactions",
+    )
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match", "user", "kind"], name="unique_match_reaction"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["cheer", "great_play", "hustle"]),
+                name="match_reaction_kind_valid",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} on {self.match}"
+
+
+class MatchAvailability(models.Model):
+    """One roster player's answer to "Are you playing?" for an upcoming match."""
+
+    class Status(models.TextChoices):
+        GOING = "going", "Going"
+        MAYBE = "maybe", "Maybe"
+        NOT_GOING = "not_going", "Can't go"
+
+    match = models.ForeignKey(
+        Match, on_delete=models.CASCADE, related_name="availabilities"
+    )
+    player = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="match_availabilities",
+    )
+    # The team the player answered for: their roster team in this match.
+    team = models.ForeignKey(
+        "teams.Team", on_delete=models.CASCADE, related_name="match_availabilities"
+    )
+    status = models.CharField(max_length=10, choices=Status.choices)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "match availabilities"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match", "player"], name="unique_availability_per_match"
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f"{display_name(self.player)}: {self.get_status_display()} for {self.match}"
+        )
+
+
+class MVPVote(models.Model):
+    """A player's pick for the best opponent in a match they played.
+
+    The rules (opponents only, the 48-hour window, the 3-vote minimum) live in
+    matches/mvp.py. The database keeps one vote per player per match.
+    """
+
+    match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="mvp_votes")
+    voter = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="mvp_votes_cast",
+    )
+    nominee = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="mvp_votes_received",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "MVP vote"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match", "voter"], name="unique_mvp_vote_per_match"
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(voter=models.F("nominee")),
+                name="mvp_vote_not_self",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{display_name(self.voter)} voted {display_name(self.nominee)} in {self.match}"
+
+
+class Pick(models.Model):
+    """A user's Pick'em call for an upcoming match (#374).
+
+    The rules (open for the next 7 days, closed at kick-off, draws only where
+    the sport allows them) live in matches/pickem.py.
+    """
+
+    class Choice(models.TextChoices):
+        HOME = "home", "Home"
+        DRAW = "draw", "Draw"
+        AWAY = "away", "Away"
+
+    match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="picks")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="picks"
+    )
+    choice = models.CharField(max_length=4, choices=Choice.choices)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match", "user"], name="unique_pick_per_match"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(choice__in=["home", "draw", "away"]),
+                name="pick_choice_valid",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{display_name(self.user)} picked {self.get_choice_display()} in {self.match}"

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ season.name }} power rankings · PlayNYU{% endblock %}
+{% block content %}
+  <div class="page-header d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div class="min-w-0">
+      <div class="subheader">{{ season.name }}</div>
+      <h1>Power rankings</h1>
+      <div class="page-meta">{% include "components/season_state_badge.html" %} Elo ratings from this season's results, across divisions.</div>
+    </div>
+    <a class="btn btn-outline-secondary" href="{% url 'matches:season_standings' season.pk %}"><i aria-hidden="true" class="ti ti-arrow-left me-1"></i>Standings</a>
+  </div>
+
+  <div class="card">
+    {% if rows %}
+      <div class="card-header">
+        <h3 class="card-title">Ratings</h3>
+        <div class="card-actions"><span class="small text-secondary pn-num">{{ rows|length }} team{{ rows|length|pluralize }}</span></div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table">
+          <thead>
+            <tr>
+              <th class="w-1">#</th>
+              <th>Team</th>
+              <th class="text-end" title="Games played">GP</th>
+              <th class="text-end">Rating</th>
+              <th class="text-end" title="Change from the latest match">Last</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr{% if row.team.pk in my_team_ids %} class="pn-row-me"{% endif %}>
+                <td class="pn-num text-secondary">{{ row.rank }}</td>
+                <td>
+                  {% include "components/team_link.html" with team=row.team size="sm" %}
+                  {% if row.team.pk in my_team_ids %}<span class="visually-hidden"> (your team)</span>{% endif %}
+                  {% if row.team.division or not season.sport_id %}<div class="small text-secondary">{% if not season.sport_id %}{{ row.team.sport.name }}{% if row.team.division %} · {% endif %}{% endif %}{% if row.team.division %}{{ row.team.division.name }}{% endif %}</div>{% endif %}
+                </td>
+                <td class="text-end pn-num">{{ row.games }}</td>
+                <td class="text-end pn-num text-nowrap"><span class="fw-bold">{{ row.display_rating }}</span>{% if row.provisional %} <span class="badge bg-secondary-lt" title="Fewer than {{ provisional_under }} games">Provisional</span>{% endif %}</td>
+                <td class="text-end pn-num text-nowrap">
+                  {% with change=row.display_change %}
+                    {% if change is None %}<span class="text-secondary" role="img" aria-label="No games yet">–</span>
+                    {% elif change > 0 %}<span class="text-green fw-bold" role="img" aria-label="Up {{ change }} points">▲{{ change }}</span>
+                    {% elif change < 0 %}<span class="text-red fw-bold" role="img" aria-label="Down {{ change|cut:'-' }} points">▼{{ change|cut:'-' }}</span>
+                    {% else %}<span class="text-secondary" role="img" aria-label="No change">–</span>{% endif %}
+                  {% endwith %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="card-footer small text-secondary">Every team starts at 1500. A win against a stronger team moves the rating more. Provisional means fewer than {{ provisional_under }} games.</div>
+    {% else %}
+      <div class="empty">
+        <div class="empty-icon"><i aria-hidden="true" class="ti ti-chart-line"></i></div>
+        <p class="empty-title">No teams yet</p>
+        <p class="empty-subtitle text-secondary">Ratings show up once teams join this season.</p>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

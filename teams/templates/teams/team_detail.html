@@ -16,6 +16,9 @@
     <div class="d-flex flex-wrap gap-2">
       <a class="btn btn-outline-secondary" href="{% url 'chat:thread' team.pk %}"><i aria-hidden="true" class="ti ti-messages me-1"></i>Team chat</a>
       {% if is_captain %}
+        {% if can_handoff %}
+          <a class="btn btn-outline-secondary" href="{% url 'teams:handoff_captain' team.pk %}"><i aria-hidden="true" class="ti ti-transfer me-1"></i>Transfer captaincy</a>
+        {% endif %}
         {% if not can_add %}
           <button class="btn btn-primary" type="button" disabled title="{{ team.season }} isn't accepting new players.">Roster closed</button>
         {% elif is_full %}
@@ -40,8 +43,24 @@
         <button class="btn btn-outline-danger" type="button" disabled title="Rosters are locked once the season starts.">Leave team</button>
       {% endif %}
     </div>
+    {% else %}
+      {% load follow_tags %}{% follow_button team %}
     {% endif %}
   </div>
+
+  {% if announcement %}
+    <div class="card mb-3" id="announcement">
+      <div class="card-body d-flex align-items-start gap-3">
+        <span class="avatar avatar-sm rounded-circle bg-primary-lt" aria-hidden="true"><i class="ti ti-pin"></i></span>
+        <div class="flex-fill min-w-0">
+          <div class="subheader">Captain's announcement</div>
+          <div class="small text-secondary">{{ announcement.author|display_name }} · {{ announcement.created_at|date:"M j, Y g:i a" }}</div>
+          <div class="mt-1 text-break">{{ announcement.body|linebreaksbr }}</div>
+        </div>
+        <a class="btn btn-sm btn-ghost-secondary" href="{% url 'chat:thread' team.pk %}">Team chat</a>
+      </div>
+    </div>
+  {% endif %}
 
   <div class="row row-cards">
     <div class="col-lg-8">
@@ -146,6 +165,7 @@
     </div>
 
     <div class="col-lg-4">
+      {% load streak_tags %}{% team_streak_card team %}
       <div class="card mb-3">
         <div class="card-header"><h3 class="card-title">Team info</h3></div>
         <div class="card-body">
@@ -155,6 +175,9 @@
             <dt class="col-5 fw-normal text-secondary">Division</dt><dd class="col-7">{{ team.division.name|default:"None" }}</dd>
             <dt class="col-5 fw-normal text-secondary">Record</dt><dd class="col-7 pn-num">{% if standing and standing.row.played %}{{ standing.row.won }}–{{ standing.row.drawn }}–{{ standing.row.lost }} · {{ standing.row.points }} pts{% else %}–{% endif %}</dd>
             <dt class="col-5 fw-normal text-secondary">Position</dt><dd class="col-7 pn-num">{% if standing %}{{ standing.position|ordinal }} of {{ standing.of }}{% if standing.division_position %} · {{ standing.division_position|ordinal }} in {{ team.division.name }}{% endif %}{% else %}–{% endif %}</dd>
+            {% if team_form %}<dt class="col-5 fw-normal text-secondary">Last {{ team_form|length }}</dt><dd class="col-7 d-flex flex-wrap gap-1">{% for f in team_form %}{% include "components/form_chip.html" %}{% endfor %}</dd>{% endif %}
+            {% load sportsmanship_tags %}{% team_sportsmanship team %}
+            {% load follow_tags %}{% follower_count team as followers %}<dt class="col-5 fw-normal text-secondary">Followers</dt><dd class="col-7 pn-num">{{ followers }}</dd>
             <dt class="col-5 fw-normal text-secondary">Created</dt><dd class="col-7">{{ team.created_at|date:"M j, Y" }}</dd>
           </dl>
           <div class="d-flex justify-content-between small mb-1">

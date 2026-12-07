@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load ui %}
+{% load ui kudos_tags %}
 {% block title %}{{ match }} · PlayNYU{% endblock %}
 {% block head %}{% if markers %}{% include "components/map_styles.html" %}{% endif %}{% endblock %}
 {% block content %}
@@ -9,7 +9,7 @@
       <h1 class="text-break">{{ match.home_team.name }} vs {{ match.away_team.name }}</h1>
       <div class="page-meta"><span class="pn-num">{{ match.starts_at|date:"D M j, g:i A" }} – {{ match.ends_at|date:"g:i A" }}</span> · {% if match.facility.is_active %}<a href="{% url 'facilities:detail' match.facility_id %}">{{ match.facility.name }}</a>{% else %}{{ match.facility.name }}{% endif %}</div>
     </div>
-    {% if score_url %}<a class="btn btn-primary" href="{{ score_url }}">Record score</a>{% endif %}
+    {% load sportsmanship_tags %}<div class="d-flex flex-wrap gap-2">{% sportsmanship_link match %}{% if score_url %}<a class="btn btn-primary" href="{{ score_url }}">Record score</a>{% endif %}</div>
   </div>
 
   <div class="card mb-3">
@@ -40,9 +40,17 @@
     </div>
   </div>
 
+  {% if can_react %}{% include "matches/detail/_reactions.html" %}{% endif %}
+
+  {% if availability_summaries %}{% include "matches/detail/_availability.html" %}{% endif %}
+
+  {% if prediction %}{% include "matches/detail/_prediction.html" %}{% endif %}
+
   {% if standings_table %}{% include "matches/detail/_movement.html" %}{% endif %}
 
   {% if top_performers %}{% include "matches/detail/_top_performers.html" %}{% endif %}
+
+  {% if mvp_open or mvp_winner %}{% include "matches/detail/_mvp.html" %}{% endif %}
 
   {% if periods %}
     <div class="card mb-3">
@@ -96,6 +104,8 @@
   {% include "matches/detail/_team_context.html" %}
 
   {% include "matches/detail/_venue.html" %}
+
+  {% kudos_card match %}
 
   {% include "matches/detail/_comments.html" %}
 {% endblock %}

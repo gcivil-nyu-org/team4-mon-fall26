@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}New pickup game · PlayNYU{% endblock %}
+{% block content %}
+  <div class="pn-auth">
+    <div class="card">
+      <div class="card-body p-4">
+        <div class="page-header mb-4">
+          <div class="subheader">League Admin</div>
+          <h1>New pickup game</h1>
+          <div class="page-meta">A drop-in session anyone signed in can join. No team needed.</div>
+        </div>
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% include "components/form_fields.html" %}
+          <div class="d-flex gap-2">
+            <button class="btn btn-primary" type="submit">Create game</button>
+            <a class="btn btn-ghost-secondary" href="{% url 'pickup:list' %}">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endblock %}

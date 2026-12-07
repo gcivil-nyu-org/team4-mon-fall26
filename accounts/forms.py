@@ -16,6 +16,21 @@ UNVERIFIED_MESSAGE = (
 )
 
 
+class SignUpEmailForm(forms.Form):
+    """Collect the email first; the inbox owner chooses a password from the link."""
+
+    email = forms.EmailField(
+        label="NYU email",
+        help_text="We'll email you a link to finish setting up your account.",
+    )
+
+    def clean_email(self):
+        email = normalize_email(self.cleaned_data["email"])
+        if not email.endswith(NYU_DOMAIN):
+            raise forms.ValidationError("Please use your NYU ID (an @nyu.edu email).")
+        return email
+
+
 class SignUpForm(UserCreationForm):
     """The NYU email doubles as the username, so users log in with their email."""
 

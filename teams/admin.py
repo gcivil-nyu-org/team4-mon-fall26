@@ -11,6 +11,7 @@ from .models import (
     Season,
     Sport,
     Team,
+    TeamFollow,
     season_team_for,
 )
 
@@ -58,7 +59,7 @@ class TeamAdmin(admin.ModelAdmin):
 class SportAdmin(admin.ModelAdmin):
     # SportForm keeps the period fields optional, as on the League Admin pages.
     form = SportForm
-    list_display = ("name", "period_count", "period_label")
+    list_display = ("name", "period_count", "period_label", "allows_draws")
     search_fields = ("name",)
 
     def save_model(self, request, obj, form, change):
@@ -86,3 +87,9 @@ class SeasonAdmin(admin.ModelAdmin):
 
 admin.site.register(Roster)
 admin.site.register(FreeAgentRequest)
+
+
+@admin.register(TeamFollow)
+class TeamFollowAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "created_at")
+    raw_id_fields = ("team", "user")

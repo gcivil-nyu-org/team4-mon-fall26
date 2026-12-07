@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load ui %}
+{% load ui kudos_tags %}
 {% block title %}{{ player|display_name }} · PlayNYU{% endblock %}
 {% block content %}
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
@@ -15,6 +15,8 @@
       <a class="btn btn-outline-secondary" href="{% url 'profiles:edit' player.pk %}"><i aria-hidden="true" class="ti ti-pencil me-1"></i>Edit profile</a>
     {% endif %}
   </div>
+
+  {% load streak_tags %}{% player_streak_card player %}
 
   <div class="row row-cards">
     <div class="{% if is_owner %}col-lg-8{% else %}col-12{% endif %}">
@@ -43,6 +45,8 @@
           </div>
         {% endif %}
       </div>
+
+      {% load awards_tags %}{% awards_summary player %}
 
       <div class="card mb-3">
         <div class="card-header"><h3 class="card-title">Season stats</h3></div>
@@ -78,6 +82,8 @@
           </div>
         {% endif %}
       </div>
+
+      {% kudos_summary player %}
 
       <div class="card">
         <div class="card-header"><h3 class="card-title">Recent matches</h3></div>

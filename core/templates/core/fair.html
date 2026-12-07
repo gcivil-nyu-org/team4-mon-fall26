@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Intramural fair · PlayNYU{% endblock %}
+{% block content %}
+  <div class="page-header mb-4">
+    <div class="subheader">NYU intramurals</div>
+    <h1>Find your next season</h1>
+    <div class="page-meta">Explore sports and free-agent placement currently open on PlayNYU.</div>
+  </div>
+
+  <div class="row row-cards">
+    <div class="col-lg-8">
+      {% for item in sports %}
+        <section class="card mb-3" aria-labelledby="sport-{{ item.sport.pk }}">
+          <div class="card-header">
+            <h2 class="card-title" id="sport-{{ item.sport.pk }}">
+              <i aria-hidden="true" class="ti {{ item.sport.name|sport_icon }} me-2"></i>{{ item.sport.name }}
+            </h2>
+          </div>
+          {% if item.seasons %}
+            <div class="list-group list-group-flush">
+              {% for row in item.seasons %}
+                <div class="list-group-item d-flex flex-wrap align-items-center gap-3">
+                  <div class="flex-fill min-w-0">
+                    <div class="fw-medium">{{ row.season.name }}</div>
+                    <div class="small text-secondary">
+                      {% if row.is_active %}
+                        Free-agent placement is open{% if row.season.registration_closes_on %}; registration closed {{ row.season.registration_closes_on|date:"M j, Y" }}{% endif %}.
+                      {% elif row.season.registration_closes_on %}
+                        Registration closes {{ row.season.registration_closes_on|date:"M j, Y" }}.
+                      {% else %}
+                        Registration is open; closing date not set.
+                      {% endif %}
+                    </div>
+                  </div>
+                  <a class="btn btn-sm btn-outline-secondary" href="{% url 'teams:free_agent_pool' %}?season={{ row.season.pk }}">Join the free-agent pool<span class="visually-hidden"> for {{ row.season.name }}</span></a>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="card-body py-3 text-secondary">No seasons are accepting requests right now.</div>
+          {% endif %}
+        </section>
+      {% endfor %}
+
+      {% if all_sport_seasons %}
+        <section class="card mb-3" aria-labelledby="all-sports-title">
+          <div class="card-header"><h2 class="card-title" id="all-sports-title">All-sport leagues</h2></div>
+          <div class="list-group list-group-flush">
+            {% for row in all_sport_seasons %}
+              <div class="list-group-item d-flex flex-wrap align-items-center gap-3">
+                <div class="flex-fill min-w-0">
+                  <div class="fw-medium">{{ row.season.name }}</div>
+                  <div class="small text-secondary">{% if row.is_active %}Free-agent placement is open.{% elif row.season.registration_closes_on %}Registration closes {{ row.season.registration_closes_on|date:"M j, Y" }}.{% else %}Registration is open; closing date not set.{% endif %}</div>
+                </div>
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'teams:free_agent_pool' %}?season={{ row.season.pk }}">Join the free-agent pool<span class="visually-hidden"> for {{ row.season.name }}</span></a>
+              </div>
+            {% endfor %}
+          </div>
+        </section>
+      {% endif %}
+
+      {% if not has_eligible_seasons %}
+        <div class="card">
+          <div class="card-body">
+            <div class="empty py-3">
+              <div class="empty-icon"><i aria-hidden="true" class="ti ti-calendar-off"></i></div>
+              <p class="empty-title">No free-agent seasons are open right now</p>
+              <p class="empty-subtitle text-secondary">Check back when the next registration period begins.</p>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="col-lg-4">
+      <section class="card" aria-labelledby="fair-qr-title">
+        <div class="card-header"><h2 class="card-title" id="fair-qr-title">Share the fair</h2></div>
+        <div class="card-body text-center">
+          <img class="img-fluid mb-3" width="220" height="220" src="{{ qr_data_uri }}" alt="QR code linking to the PlayNYU intramural fair">
+          <p class="small text-secondary mb-2">Scan to open this page on your phone.</p>
+          <a class="small text-break" href="{{ fair_url }}">{{ fair_url }}</a>
+        </div>
+      </section>
+    </div>
+  </div>
+{% endblock %}

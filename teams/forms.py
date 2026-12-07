@@ -2,6 +2,7 @@ from django import forms
 
 from accounts.placeholders import find_user_by_email, normalize_email
 from accounts.rate_limits import consume_invite_request
+from core.names import display_name
 
 from .catalog_rules import name_key, validate_catalog_name
 from .models import (
@@ -25,7 +26,7 @@ class SportForm(forms.ModelForm):
 
     class Meta:
         model = Sport
-        fields = ["name", "period_count", "period_label"]
+        fields = ["name", "period_count", "period_label", "allows_draws"]
         labels = {
             "name": "Sport name",
             "period_count": "Periods per match",
@@ -274,6 +275,29 @@ class AddPlayerForm(forms.Form):
 
         self.player = user
         return email
+
+
+class CaptainHandoffForm(forms.Form):
+    new_captain = forms.ModelChoiceField(
+        queryset=Roster.objects.none(),
+        label="New captain",
+        empty_label="Choose a player",
+    )
+
+    def __init__(self, *args, team, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["new_captain"].queryset = (
+            Roster.objects.filter(
+                team=team,
+                role=Roster.Role.PLAYER,
+                player__is_active=True,
+            )
+            .select_related("player")
+            .order_by("joined_at")
+        )
+        self.fields["new_captain"].label_from_instance = lambda entry: display_name(
+            entry.player
+        )
 
 
 class FreeAgentRequestForm(SeasonFieldsMixin, forms.Form):

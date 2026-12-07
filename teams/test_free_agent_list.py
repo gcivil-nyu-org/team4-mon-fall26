@@ -145,6 +145,17 @@ class FreeAgentListPageTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.context["free_agents"].paginator.count, 3)
 
+    def test_season_query_prefills_request_form(self):
+        response = self.client.get(self.url, {"season": self.season.pk})
+        self.assertEqual(
+            response.context["form"]["season"].value(), str(self.season.pk)
+        )
+
+    def test_unavailable_season_query_does_not_prefill_request_form(self):
+        closed = make_season(name="Closed", state=SeasonState.CLOSED)
+        response = self.client.get(self.url, {"season": closed.pk})
+        self.assertIsNone(response.context["form"]["season"].value())
+
     def test_second_page_keeps_filters(self):
         sport = Sport.objects.create(name="Tennis")
         for i in range(25):

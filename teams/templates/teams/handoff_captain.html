@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Transfer captaincy · PlayNYU{% endblock %}
+{% block content %}
+  <div class="pn-auth">
+    <div class="card">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center gap-3 mb-4">
+          {% include "components/team_logo.html" with team=team size="md" %}
+          <div class="page-header">
+            <h1>Transfer captaincy</h1>
+            <div class="page-meta">{{ team.name }}</div>
+          </div>
+        </div>
+        <p class="text-secondary">Choose a roster player to become captain. You will become a player and can leave if the season allows it.</p>
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% include "components/form_fields.html" %}
+          <div class="d-flex gap-2">
+            <button class="btn btn-primary" type="submit">Transfer captaincy</button>
+            <a class="btn btn-ghost-secondary" href="{% url 'teams:detail' team.pk %}">Back to roster</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endblock %}

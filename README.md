@@ -1,5 +1,8 @@
 # team4-mon-fall26 (PlayNYU)
 
+[![Build Status](https://app.travis-ci.com/gcivil-nyu-org/team4-mon-fall26.svg?branch=main)](https://app.travis-ci.com/gcivil-nyu-org/team4-mon-fall26)
+[![Coverage Status](https://coveralls.io/repos/github/gcivil-nyu-org/team4-mon-fall26/badge.svg?branch=main)](https://coveralls.io/github/gcivil-nyu-org/team4-mon-fall26?branch=main)
+
 Django project for Team 4.
 
 ## Links
@@ -17,7 +20,11 @@ Team docs live in [`docs/`](docs/). Link to them instead of copying their conten
 | [docs/E2_CONTRACT.md](docs/E2_CONTRACT.md) | E2 rules: sports, event types, season lifecycle, divisions, data migration | Before working on #106, #107, #108 or #109 |
 | [docs/DATA.md](docs/DATA.md) | Facility data: dataset choice, sport codes, dictionary, quality, permits | Before touching facility data, the import or the seed files |
 | [docs/DATABASE.md](docs/DATABASE.md) | Database setup: `DATABASE_URL`, Postgres on Neon, migrations on deploy, testing on Postgres | Before setting up an environment, or when using `select_for_update` or raw SQL |
+| [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) | Backup and restore rehearsal on Neon | When verifying database recovery |
+| [docs/ERROR_TRACKING.md](docs/ERROR_TRACKING.md) | Sentry setup, privacy filtering and testing environment verification | When configuring or verifying error tracking |
+| [docs/PROFILE_EDITING.md](docs/PROFILE_EDITING.md) | Editable profile fields, validation, privacy and save behavior | When changing profile editing or its design docs |
 | [docs/PLAN.md](docs/PLAN.md) | Roadmap for E5/E6/E7/E9: what is on `testing`, the Nov 9–15 wave, and what remains | Before picking up results, notifications, chat, or secure/observe work |
+| [docs/vault/](docs/vault/00-index.md) | Shared agent memory (Obsidian vault): overview, gotchas, decisions, playbooks, session logs, eval cases | At the start and end of each non-trivial task |
 | [docs/IDEAS.md](docs/IDEAS.md) | Backlog of feature ideas: leaderboards, awards, MVP, social, stats, playoffs and tournaments, esports, campus events | Before you plan a new sprint or pitch a feature |
 
 Coding agents start from [AGENTS.md](AGENTS.md), which points to these docs. To add a doc: one topic per file in `docs/`, named in caps like the ones above, with a row added to this table in the same PR.
@@ -77,6 +84,7 @@ Travis needs these variables (Settings > Environment Variables, "Display value i
 |---|---|
 | `AWS_ACCESS_KEY_ID_PROD`, `AWS_SECRET_ACCESS_KEY_PROD` | Deploy to production |
 | `AWS_ACCESS_KEY_ID_TESTING`, `AWS_SECRET_ACCESS_KEY_TESTING` | Deploy to testing |
+| `COVERALLS_REPO_TOKEN` | Send coverage to Coveralls (optional: without it, the upload is skipped) |
 
 ## Configuration (environment variables)
 
@@ -103,6 +111,8 @@ Each deploy then runs `advance_season_states`. It makes an open season active on
 
 Locally: `python manage.py advance_season_states --dry-run` lists the changes and saves nothing. It also takes `--today YYYY-MM-DD`.
 
+Each deploy then runs `grant_awards`. It gives players the badges their results earn (rules in `awards/rules.py`, names in `awards/catalog.py`) and removes badges a score correction took away. Only counted matches in non-draft seasons count, and season badges (Champion, Unbeaten, Iron player) wait for the season to close. A badge earned in the last 7 days sends a notification; older ones are saved quietly, so the first run doesn't flood anyone. Run it daily next to `advance_season_states` so badges arrive soon after a score (same cron pattern, `grant_awards` in place of the command). Locally: `python manage.py grant_awards --dry-run` lists the changes and saves nothing. It also takes `--today YYYY-MM-DD` and `--no-notify`.
+
 `seed_demo_league` puts four demo teams ("Demo Violets", "Demo Bobcats", "Demo Torches", "Demo Arches") in each of this semester's seasons, with demo players as captains and roster members. It then schedules a round-robin: half the matches are played with scores, half are upcoming. It only adds what is missing and never changes existing teams or matches. Its demo rows create no notifications and no audit log rows. It needs the demo players, the seasons and the facilities, so run it last. Locally, use `--force` in place of the variable: `python manage.py seed_demo_league --force`. It also takes `--today YYYY-MM-DD`.
 
 ### Class league
@@ -126,6 +136,7 @@ chat/           team, direct and group chat, blocking, and the moderation queue
 forums/         forum topics and replies
 notifications/  in-app notifications
 audit/          audit log of League Admin changes
+awards/         badges: the catalog, the rules and the grant_awards command
 templates/      the base layout and shared partials (templates/components/)
 static/         CSS and JavaScript
 docs/           team docs (see Docs above)
@@ -133,6 +144,3 @@ docs/           team docs (see Docs above)
 ```
 
 Database: SQLite locally (`db.sqlite3`, not committed), Postgres on Neon for the deployed sites ([docs/DATABASE.md](docs/DATABASE.md)).
-
-[![Build Status](https://app.travis-ci.com/gcivil-nyu-org/team4-mon-fall26.svg?branch=main)](https://app.travis-ci.com/gcivil-nyu-org/team4-mon-fall26)
-[![Coverage Status](https://coveralls.io/repos/github/gcivil-nyu-org/team4-mon-fall26/badge.svg?branch=main)](https://coveralls.io/github/gcivil-nyu-org/team4-mon-fall26?branch=main)

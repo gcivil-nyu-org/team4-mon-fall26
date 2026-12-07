@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Pickup games · PlayNYU{% endblock %}
+{% block content %}
+  <div class="page-header d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div class="min-w-0">
+      <h1>Pickup games</h1>
+      <div class="page-meta">Drop-in games anyone can join. No team needed.</div>
+    </div>
+    {% if can_host %}<a class="btn btn-primary" href="{% url 'pickup:create' %}"><i aria-hidden="true" class="ti ti-plus me-1"></i>New pickup game</a>{% endif %}
+  </div>
+
+  <div class="card">
+    {% if rows %}
+      <div class="list-group list-group-flush">
+        {% for row in rows %}
+          {% with game=row.game %}
+            <a class="list-group-item list-group-item-action d-flex align-items-center gap-3" href="{% url 'pickup:detail' game.pk %}">
+              <span class="avatar avatar-sm rounded-circle bg-primary-lt" aria-hidden="true"><i class="ti {{ game.sport|sport_icon }}"></i></span>
+              <div class="flex-fill min-w-0">
+                <div class="fw-medium text-break">{{ game.title }}</div>
+                <div class="small text-secondary"><span class="pn-num">{{ game.starts_at|date:"D M j, g:i A" }}</span> · {{ game.facility.name }}</div>
+              </div>
+              <div class="text-end">
+                <div class="small pn-num">{{ row.going }} of {{ game.capacity }} going</div>
+                {% if row.waiting %}<div class="small text-secondary pn-num">{{ row.waiting }} waiting</div>{% endif %}
+                {% if row.status == "going" %}<span class="badge bg-green-lt">You're going</span>{% elif row.status == "waitlist" %}<span class="badge bg-yellow-lt">Waitlist</span>{% endif %}
+              </div>
+            </a>
+          {% endwith %}
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">
+        <div class="empty-icon"><i aria-hidden="true" class="ti ti-ball-basketball"></i></div>
+        <p class="empty-title">No pickup games coming up</p>
+        <p class="empty-subtitle text-secondary">{% if can_host %}Create one for players to drop in.{% else %}Check back soon. League Admins post new games here.{% endif %}</p>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

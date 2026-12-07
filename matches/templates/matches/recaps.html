@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Match recaps · PlayNYU{% endblock %}
+{% block content %}
+  <div class="page-header mb-4">
+    <h1>Match recaps</h1>
+    <div class="page-meta">Every result you can see, newest first.</div>
+  </div>
+  <div class="card">
+    {% if recaps %}
+      <div class="list-group list-group-flush">
+        {% for recap in recaps %}{% include "matches/_recap_row.html" %}{% endfor %}
+      </div>
+      {% include "components/pager.html" with page_obj=page_obj querystring="" label="Recap pages" %}
+    {% else %}
+      <div class="empty">
+        <div class="empty-icon"><i aria-hidden="true" class="ti ti-scoreboard"></i></div>
+        <p class="empty-title">No results yet</p>
+        <p class="empty-subtitle text-secondary">Results show up here after a match gets a final score.</p>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

@@ -26,10 +26,14 @@
 
       {% include "core/dashboard/_standings.html" %}
 
+      {% recent_recaps_panel %}
+
     </div>
     <div class="col-lg-4 d-flex flex-column gap-3">
 
       {% matches_to_score %}
+
+      {% player_of_week_panel %}
 
       {% home_chat_panel %}
 

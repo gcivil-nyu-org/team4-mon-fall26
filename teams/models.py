@@ -40,6 +40,9 @@ class Sport(models.Model):
         default=4, validators=[MaxValueValidator(10)]
     )
     period_label = models.CharField(max_length=10, default="Q")
+    allows_draws = models.BooleanField(
+        default=True, help_text="Uncheck it when every match needs a winner."
+    )
 
     def clean(self):
         try:
@@ -520,3 +523,28 @@ class FreeAgentRequest(models.Model):
 
     def __str__(self):
         return f"{display_name(self.player)} seeking placement in {self.season}"
+
+
+class TeamFollow(models.Model):
+    """A user follows a team to get its results (#372).
+
+    Teams only, never people: following a person is a stalking risk.
+    """
+
+    team = models.ForeignKey(Team, on_delete=models.CASCADE, related_name="follows")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="team_follows",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["team", "user"], name="unique_follow_per_team"
+            )
+        ]
+
+    def __str__(self):
+        return f"{display_name(self.user)} follows {self.team}"

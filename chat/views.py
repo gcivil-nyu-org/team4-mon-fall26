@@ -6,9 +6,10 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts.roles import LEAGUE_ADMIN_ROLE, has_role
+from forums.views import _report_form
 from teams.models import Roster, Team
 
 from .forms import MessageForm, NewConversationForm
@@ -31,6 +32,7 @@ from .inbox import (
 from .models import Block, Conversation, ConversationMember, Message
 from .moderation import flagged_content, queue_label
 from .names import conversation_label
+from .signals import announcement_pinned
 
 PAGE_SIZE = 50
 
@@ -125,6 +127,9 @@ def conversation(request, pk):
             "older_before": older_before,
             "form": form,
             "can_post": can_post(request.user, chat),
+            "pinned": chat.announcement,
+            "can_pin": chat.kind == Conversation.Kind.TEAM
+            and chat.team.captain_id == request.user.pk,
         },
     )
 
@@ -137,14 +142,45 @@ def _int_or_none(value):
 
 
 @login_required
-@require_POST
+@require_http_methods(["GET", "POST"])
 def flag_message(request, pk, message_pk):
     chat = get_conversation_for(request.user, pk)
-    message = get_object_or_404(chat.messages, pk=message_pk)
-    if message.author_id != request.user.pk and not message.is_flagged:
-        message.is_flagged = True
-        message.save(update_fields=["is_flagged"])
-        django_messages.warning(request, "Message reported for League Admin review.")
+    message = get_object_or_404(chat.messages, pk=message_pk, is_hidden=False)
+    return_url = reverse("chat:conversation", args=[chat.pk])
+    return _report_form(request, message, "Message", return_url)
+
+
+def _require_team_captain(chat, user):
+    """Only the team's captain pins and unpins in a team chat."""
+    if chat.kind != Conversation.Kind.TEAM or chat.team.captain_id != user.pk:
+        raise PermissionDenied("Only the team's captain can pin announcements.")
+
+
+@login_required
+@require_POST
+def pin_message(request, pk, message_pk):
+    chat = get_conversation_for(request.user, pk)
+    _require_team_captain(chat, request.user)
+    message = get_object_or_404(chat.messages, pk=message_pk, is_hidden=False)
+    if chat.pinned_message_id != message.pk:
+        chat.pinned_message = message
+        chat.save(update_fields=["pinned_message"])
+        announcement_pinned.send(
+            sender=Conversation, conversation=chat, by=request.user
+        )
+    django_messages.success(request, "Announcement pinned for the team.")
+    return redirect("chat:conversation", pk=chat.pk)
+
+
+@login_required
+@require_POST
+def unpin_message(request, pk):
+    chat = get_conversation_for(request.user, pk)
+    _require_team_captain(chat, request.user)
+    if chat.pinned_message_id is not None:
+        chat.pinned_message = None
+        chat.save(update_fields=["pinned_message"])
+    django_messages.success(request, "Announcement unpinned.")
     return redirect("chat:conversation", pk=chat.pk)
 
 
@@ -316,19 +352,25 @@ def moderate_message(request, message_pk):
     _require_league_admin(request.user)
     # Only reported messages. Admins get no access to unreported chats.
     message = get_object_or_404(
-        Message.objects.filter(is_flagged=True).select_related("conversation__team"),
+        Message.objects.filter(is_flagged=True, is_hidden=False).select_related(
+            "conversation__team"
+        ),
         pk=message_pk,
     )
     label = queue_label(message.conversation)
     action = request.POST.get("action")
     if action == "dismiss":
         message.is_flagged = False
-        message.save(update_fields=["is_flagged"])
+        message.report_reason = ""
+        message.save(update_fields=["is_flagged", "report_reason"])
         django_messages.success(request, "Report dismissed.")
-    elif action == "delete":
-        message.delete()
-        django_messages.success(request, f"Message deleted from {label}.")
+    elif action == "hide":
+        message.is_hidden = True
+        message.is_flagged = False
+        message.report_reason = ""
+        message.save(update_fields=["is_hidden", "is_flagged", "report_reason"])
+        django_messages.success(request, f"Message hidden from {label}.")
     else:
-        django_messages.error(request, "Choose dismiss or delete.")
+        django_messages.error(request, "Choose dismiss or hide.")
         return redirect("chat:moderation_queue")
     return redirect("chat:moderation_queue")

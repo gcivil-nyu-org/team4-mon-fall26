@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import follow_views, views
 
 app_name = "teams"
 
@@ -29,6 +29,8 @@ urlpatterns = [
         name="remove_player",
     ),
     path("<int:pk>/leave/", views.leave_team, name="leave"),
+    path("<int:pk>/follow/", follow_views.toggle_follow, name="follow"),
+    path("<int:pk>/captain/", views.handoff_captain, name="handoff_captain"),
     path("<int:pk>/delete/", views.disband_team, name="disband"),
     path("free-agents/", views.free_agent_pool, name="free_agent_pool"),
     path(

@@ -22,9 +22,13 @@ from django.utils.dateformat import format as date_format
 
 from accounts.role_admin import role_changed
 from accounts.roles import LEAGUE_ADMIN_ROLE, SCOREKEEPER_ROLE
+from awards.grant import NOTIFY_WITHIN, awards_granted
+from chat.signals import announcement_pinned
 from core.names import display_name
 from matches.models import Match
-from teams.models import Roster, Team
+from pickup import signals as pickup_signals
+from profiles.models import Kudos
+from teams.models import Roster, Team, TeamFollow
 
 score_recorded = Signal()
 """Sent when a score is recorded on a match.
@@ -32,6 +36,8 @@ score_recorded = Signal()
 Send with ``match=`` and optionally ``home_score=`` / ``away_score=``.
 In-app only; no email is sent.
 """
+captain_changed = Signal()
+"""Sent after a team captain hands the role to another roster player."""
 
 MATCH_SCORE_ATTRS = ("home_score", "away_score")
 MATCH_SCHEDULE_ATTRS = ("starts_at", "ends_at", "facility_id")
@@ -86,9 +92,32 @@ def _match_link(match):
     return f"{reverse('matches:schedule')}?season={match.season_id}"
 
 
+def _match_member_ids(match):
+    """Both teams' roster players and captains, in one query."""
+    teams = (match.home_team, match.away_team)
+    ids = set(Roster.objects.filter(team__in=teams).values_list("player_id", flat=True))
+    ids.update(team.captain_id for team in teams if team.captain_id)
+    return ids
+
+
 def _notify_match_teams(match, verb, link=""):
-    ids = _team_member_ids(match.home_team) | _team_member_ids(match.away_team)
+    ids = _match_member_ids(match)
     _notify_ids(ids, verb, link or _match_link(match))
+    return ids
+
+
+def _notify_result(match, verb):
+    """The teams, then their followers (#372), who aren't members.
+
+    Followers get the match page, since they may not follow the schedule.
+    """
+    members = _notify_match_teams(match, verb, _match_link(match))
+    followers = set(
+        TeamFollow.objects.filter(
+            team_id__in=(match.home_team_id, match.away_team_id)
+        ).values_list("user_id", flat=True)
+    )
+    _notify_ids(followers - members, verb, reverse("matches:detail", args=[match.pk]))
 
 
 def _score_values(match):
@@ -124,10 +153,10 @@ def _saved_fields(update_fields):
 
 
 @receiver(pre_save, sender=Match)
-def match_pre_save(sender, instance, **kwargs):
+def match_pre_save(sender, instance, raw=False, **kwargs):
     """Stash the stored row: post_save can no longer see what changed."""
     instance._pre_save_state = None
-    if instance.pk is None:
+    if raw or instance.pk is None:
         return
     attrs = MATCH_SCHEDULE_ATTRS + ("status",)
     if _score_values(instance) is not None:
@@ -147,7 +176,9 @@ def _changed(instance, stored, attrs, saved):
 
 
 @receiver(post_save, sender=Match)
-def match_saved(sender, instance, created, update_fields=None, **kwargs):
+def match_saved(sender, instance, created, update_fields=None, raw=False, **kwargs):
+    if raw:
+        return
     if created:
         if instance.status != Match.Status.SCHEDULED:
             return
@@ -178,25 +209,21 @@ def match_saved(sender, instance, created, update_fields=None, **kwargs):
     if saved is not None and not saved.intersection(MATCH_SCORE_ATTRS):
         return
     if any(stored[attr] is None for attr in MATCH_SCORE_ATTRS):
-        _notify_match_teams(
-            instance, _score_verb(instance, *values), _match_link(instance)
-        )
+        _notify_result(instance, _score_verb(instance, *values))
 
 
 @receiver(score_recorded)
 def score_recorded_handler(sender, match=None, **kwargs):
     if match is None:
         return
-    _notify_match_teams(
-        match,
-        _score_verb(match, kwargs.get("home_score"), kwargs.get("away_score")),
-        _match_link(match),
+    _notify_result(
+        match, _score_verb(match, kwargs.get("home_score"), kwargs.get("away_score"))
     )
 
 
 @receiver(post_save, sender=Roster)
-def roster_entry_added(sender, instance, created, **kwargs):
-    if not created:
+def roster_entry_added(sender, instance, created, raw=False, **kwargs):
+    if raw or not created:
         return
     ids = _team_member_ids(instance.team)
     # The signal has no actor. A captain's own roster row comes from creating
@@ -259,3 +286,79 @@ def role_changed_handler(sender, user, role, granted, actor, **kwargs):
     else:
         return
     _notify_ids({user.pk}, verb, link)
+
+
+@receiver(announcement_pinned, dispatch_uid="notify-announcement-pinned")
+def announcement_pinned_handler(sender, conversation, by, **kwargs):
+    """Tell the team, except the captain who pinned it."""
+    team = conversation.team
+    verb = f"{display_name(by)} pinned an announcement in {team.name} chat."
+    link = reverse("chat:conversation", args=[conversation.pk])
+    _notify_ids(_team_member_ids(team) - {by.pk}, verb, link)
+
+
+@receiver(awards_granted, dispatch_uid="notify-awards-granted")
+def awards_granted_handler(sender, awards, today, **kwargs):
+    """One notification per new badge earned in the last week."""
+    from .models import Notification
+
+    if _muted.get():
+        return
+    since = today - NOTIFY_WITHIN
+    Notification.objects.bulk_create(
+        [
+            Notification(
+                recipient_id=award.player_id,
+                verb=f"You earned the {award.badge.name} badge.",
+                link=reverse("profiles:detail", args=[award.player_id]) + "#badges",
+            )
+            for award in awards
+            if award.earned_on >= since
+        ]
+    )
+
+
+@receiver(post_save, sender=Kudos, dispatch_uid="notify-kudos-received")
+def kudos_received(sender, instance, created, **kwargs):
+    """Tell the receiver who thanked them, and for what."""
+    if not created:
+        return
+    tag = f" for {instance.get_tag_display().lower()}" if instance.tag else ""
+    verb = f"{display_name(instance.giver)} gave you kudos{tag} in {instance.match}."
+    _notify_ids(
+        {instance.receiver_id},
+        verb,
+        reverse("matches:detail", args=[instance.match_id]),
+    )
+
+
+@receiver(captain_changed, dispatch_uid="notify-captain-changed")
+def captain_changed_handler(sender, new_captain, former_captain, team, **kwargs):
+    _notify_ids(
+        {new_captain.pk},
+        f"{display_name(former_captain)} made you captain of {team}.",
+        reverse("teams:detail", args=[team.pk]),
+    )
+
+
+def _pickup_when(game):
+    return date_format(timezone.localtime(game.starts_at), "D M j g:i A")
+
+
+@receiver(pickup_signals.promoted, dispatch_uid="notify-pickup-promoted")
+def pickup_promoted_handler(sender, game, user, **kwargs):
+    """A spot opened and the first waitlisted player is now going (#381)."""
+    _notify_ids(
+        {user.pk},
+        f"A spot opened: you're going to {game.title}, {_pickup_when(game)}.",
+        reverse("pickup:detail", args=[game.pk]),
+    )
+
+
+@receiver(pickup_signals.cancelled, dispatch_uid="notify-pickup-cancelled")
+def pickup_cancelled_handler(sender, game, user_ids, **kwargs):
+    _notify_ids(
+        user_ids,
+        f"Cancelled: {game.title}, {_pickup_when(game)} at {game.facility}.",
+        reverse("pickup:detail", args=[game.pk]),
+    )

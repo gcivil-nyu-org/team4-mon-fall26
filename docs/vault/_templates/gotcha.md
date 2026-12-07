@@ -1,0 +1,4 @@
+- **YYYY-MM-DD | <Short title>**
+  - **Problem:** <What you saw>
+  - **Cause:** <Why it happened>
+  - **Fix:** <What fixed it, with a file path or PR>

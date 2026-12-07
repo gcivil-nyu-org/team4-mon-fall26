@@ -14,15 +14,19 @@ from accounts.placeholders import placeholder_for, send_invite_email_safely
 from core.names import display_name
 from accounts.role_admin import league_admin_count, listable_users
 from accounts.roles import LEAGUE_ADMIN_ROLE, SCOREKEEPER_ROLE, has_role
+from chat.models import Conversation
 from facilities.models import Facility
+from matches.match_context import recent_form
 from matches.models import Match
 from matches.schedule import seasons_visible_to, team_schedule
 from matches.standings import standings_by_team
 from matches.stats import team_player_stats, team_stat_totals
+from notifications.signals import captain_changed
 
 from .default_seasons import created_seasons_message, ensure_default_seasons
 from .forms import (
     AddPlayerForm,
+    CaptainHandoffForm,
     DivisionCreateForm,
     EventTypeForm,
     FreeAgentFilterForm,
@@ -126,6 +130,9 @@ def team_directory(request):
     query = (request.GET.get("q") or "").replace("\x00", "").strip()
     if query:
         teams = teams.filter(name__icontains=query)
+    following = request.GET.get("following") == "1"
+    if following:
+        teams = teams.filter(follows__user=request.user)
     page_obj = Paginator(teams, TEAMS_PER_PAGE).get_page(request.GET.get("page"))
     standings = standings_by_team(
         {team.season_id for team in page_obj if team.season_id is not None}
@@ -150,6 +157,8 @@ def team_directory(request):
         params["division"] = division_id
     if query:
         params["q"] = query
+    if following:
+        params["following"] = "1"
     return render(
         request,
         "teams/team_directory.html",
@@ -164,6 +173,7 @@ def team_directory(request):
                 "season": season_id,
                 "division": division_id,
                 "q": query,
+                "following": following,
             },
             "querystring": params.urlencode(),
         },
@@ -258,6 +268,7 @@ def team_detail(request, pk):
         "standing": standing,
         "upcoming_matches": upcoming_matches,
         "past_matches": past_matches,
+        "team_form": recent_form(team, upcoming_matches + past_matches),
         "team_stats": team_stats,
         "stat_event_types": stat_event_types,
         "player_stats": player_stats,
@@ -265,8 +276,14 @@ def team_detail(request, pk):
         and visible_seasons.filter(pk=team.season_id).exists(),
     }
     if is_member:
+        conversation = (
+            Conversation.objects.filter(team=team)
+            .select_related("pinned_message__author")
+            .first()
+        )
         context.update(
             {
+                "announcement": conversation.announcement if conversation else None,
                 "can_add": team.allows(SeasonAction.ADD_PLAYER),
                 "can_remove": team.allows(SeasonAction.REMOVE_PLAYER),
                 "can_leave": team.allows(SeasonAction.LEAVE_TEAM),
@@ -275,6 +292,9 @@ def team_detail(request, pk):
         )
         if context["is_captain"]:
             context["disband_blocker"] = _disband_blocker(team, len(roster))
+            context["can_handoff"] = team.roster.filter(
+                role=Roster.Role.PLAYER, player__is_active=True
+            ).exists()
     return render(request, "teams/team_detail.html", context)
 
 
@@ -377,6 +397,58 @@ def leave_team(request, pk):
     return redirect("teams:list")
 
 
+@login_required
+def handoff_captain(request, pk):
+    team = get_object_or_404(Team, pk=pk)
+    if team.captain_id != request.user.pk:
+        raise PermissionDenied("Only the captain can transfer captaincy.")
+    form = CaptainHandoffForm(request.POST or None, team=team)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            if team.season_id:
+                Season.objects.select_for_update().get(pk=team.season_id)
+            team = Team.objects.select_for_update().get(pk=team.pk)
+            if team.captain_id != request.user.pk:
+                raise PermissionDenied(
+                    "Only the current captain can transfer captaincy."
+                )
+            new_entry = get_object_or_404(
+                Roster.objects.select_for_update().select_related("player"),
+                pk=form.cleaned_data["new_captain"].pk,
+                team=team,
+                role=Roster.Role.PLAYER,
+                player__is_active=True,
+            )
+            old_entry = get_object_or_404(
+                Roster.objects.select_for_update(),
+                team=team,
+                player=request.user,
+                role=Roster.Role.CAPTAIN,
+            )
+            old_entry.role = Roster.Role.PLAYER
+            old_entry.save(update_fields=["role"])
+            new_entry.role = Roster.Role.CAPTAIN
+            new_entry.save(update_fields=["role"])
+            team.captain = new_entry.player
+            team.save(update_fields=["captain"])
+            captain_changed.send(
+                sender=Team,
+                new_captain=new_entry.player,
+                former_captain=request.user,
+                team=team,
+            )
+        messages.success(
+            request,
+            f"{display_name(new_entry.player)} is now captain. You are now a player.",
+        )
+        return redirect("teams:detail", pk=team.pk)
+    return render(
+        request,
+        "teams/handoff_captain.html",
+        {"form": form, "team": team},
+    )
+
+
 def _disband_blocker(team, roster_size):
     """Why the captain can't delete the team, or None when they can.
 
@@ -433,6 +505,13 @@ def free_agent_pool(request):
         .order_by("season__start_date", "season__name")
     )
     form = FreeAgentRequestForm(request.POST or None, user=request.user)
+    if request.method == "GET":
+        season_id = request.GET.get("season", "")
+        if (
+            season_id.isdecimal()
+            and form.fields["season"].queryset.filter(pk=season_id).exists()
+        ):
+            form.initial["season"] = season_id
 
     if request.method == "POST" and form.is_valid():
         selected_season = form.cleaned_data["season"]
