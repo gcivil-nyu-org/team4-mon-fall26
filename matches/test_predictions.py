@@ -2,6 +2,7 @@
 
 import datetime
 
+from django.urls import reverse
 from django.utils import timezone
 
 from .models import Match
@@ -85,3 +86,44 @@ class PredictTests(PredictionFixtures):
         self.wins(2)
         with self.assertNumQueries(2):
             predict(self.match)
+
+
+class MatchPageTests(PredictionFixtures):
+    def page(self, match=None):
+        self.client.force_login(self.player)
+        return self.client.get(
+            reverse("matches:detail", args=[(match or self.match).pk])
+        )
+
+    def test_upcoming_match_shows_the_prediction(self):
+        self.wins(PROVISIONAL_UNDER)
+        prediction = predict(self.match)
+        response = self.page()
+        self.assertContains(response, 'id="prediction"')
+        self.assertContains(response, f"{prediction.home_pct}%")
+        self.assertContains(response, "Violets are favoured.")
+        self.assertContains(
+            response, reverse("matches:power_rankings", args=[self.season.pk])
+        )
+        self.assertNotContains(response, "Provisional")
+
+    def test_provisional_and_even_calls_say_so(self):
+        self.result(self.home, self.away, 1, 1)
+        response = self.page()
+        self.assertContains(response, "An even call.")
+        self.assertContains(response, "Provisional")
+
+    def test_no_card_without_games(self):
+        self.assertNotContains(self.page(), 'id="prediction"')
+
+    def test_no_card_after_the_result(self):
+        self.wins(1)
+        Match.objects.filter(pk=self.match.pk).update(home_score=1, away_score=0)
+        self.assertNotContains(self.page(), 'id="prediction"')
+
+    def test_team_page_shows_no_prediction(self):
+        self.wins(PROVISIONAL_UNDER)
+        self.client.force_login(self.player)
+        response = self.client.get(reverse("teams:detail", args=[self.home.pk]))
+        self.assertNotContains(response, 'id="prediction"')
+        self.assertNotContains(response, "favoured")

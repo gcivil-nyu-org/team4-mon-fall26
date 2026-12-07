@@ -34,6 +34,7 @@ from .match_context import (
 from .availability import availability_context
 from .models import Match, lock_facilities
 from .mvp import mvp_context
+from .predictions import predict
 from .power_rankings import PROVISIONAL_UNDER, power_rankings
 from .reactions import reaction_summary
 from .scorekeeping import group_assigned_matches
@@ -394,6 +395,7 @@ def match_detail(request, pk):
             "comment_form": comment_form,
             "can_moderate": can_moderate(user),
             **availability_context(match, user),
+            "prediction": predict(match),
             **mvp_context(match, user, sheets, scoring),
             "nav_section": "schedule",
         },
