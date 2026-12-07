@@ -296,8 +296,13 @@ class MatchPageTests(MVPFixtures):
         self.assertContains(response, 'id="mvp"')
         self.assertContains(response, "Best player on Bobcats")
         self.assertContains(response, reverse("matches:vote_mvp", args=[self.match.pk]))
-        self.assertContains(response, f'<option value="{self.jo.pk}">')
-        self.assertNotContains(response, f'<option value="{self.sam.pk}"')
+        # Only the MVP card: the Kudos card lists the teammates.
+        html = response.content.decode()
+        start = html.index('id="mvp"')
+        end = html.index("</form>", start)
+        card = html[start:end]
+        self.assertIn(f'<option value="{self.jo.pk}">', card)
+        self.assertNotIn(f'<option value="{self.sam.pk}"', card)
 
     def test_the_current_vote_is_selected(self):
         self.vote(self.alex, self.lee)

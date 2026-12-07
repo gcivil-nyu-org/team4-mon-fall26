@@ -148,8 +148,13 @@ class DisplayTests(KudosFixtures):
         self.assertContains(response, 'id="kudos"')
         state = kudos_state(self.match, self.alex)
         self.assertEqual(state["teammates"], [self.sam])
-        self.assertContains(response, f'<option value="{self.sam.pk}">Sam Kim</option>')
-        self.assertNotContains(response, f'<option value="{self.jo.pk}">')
+        # Only the Kudos card: the Match MVP card lists the opponents.
+        html = response.content.decode()
+        start = html.index('id="kudos"')
+        end = html.index("</form>", start)
+        card = html[start:end]
+        self.assertIn(f'<option value="{self.sam.pk}">Sam Kim</option>', card)
+        self.assertNotIn(f'<option value="{self.jo.pk}">', card)
 
     def test_match_page_shows_the_kudos_given(self):
         self.give(self.alex, self.sam, "teamwork")
