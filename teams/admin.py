@@ -11,6 +11,7 @@ from .models import (
     Season,
     Sport,
     Team,
+    TeamFollow,
     season_team_for,
 )
 
@@ -86,3 +87,9 @@ class SeasonAdmin(admin.ModelAdmin):
 
 admin.site.register(Roster)
 admin.site.register(FreeAgentRequest)
+
+
+@admin.register(TeamFollow)
+class TeamFollowAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "created_at")
+    raw_id_fields = ("team", "user")

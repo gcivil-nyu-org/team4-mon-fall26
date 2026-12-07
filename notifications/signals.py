@@ -27,7 +27,7 @@ from chat.signals import announcement_pinned
 from core.names import display_name
 from matches.models import Match
 from profiles.models import Kudos
-from teams.models import Roster, Team
+from teams.models import Roster, Team, TeamFollow
 
 score_recorded = Signal()
 """Sent when a score is recorded on a match.
@@ -91,9 +91,32 @@ def _match_link(match):
     return f"{reverse('matches:schedule')}?season={match.season_id}"
 
 
+def _match_member_ids(match):
+    """Both teams' roster players and captains, in one query."""
+    teams = (match.home_team, match.away_team)
+    ids = set(Roster.objects.filter(team__in=teams).values_list("player_id", flat=True))
+    ids.update(team.captain_id for team in teams if team.captain_id)
+    return ids
+
+
 def _notify_match_teams(match, verb, link=""):
-    ids = _team_member_ids(match.home_team) | _team_member_ids(match.away_team)
+    ids = _match_member_ids(match)
     _notify_ids(ids, verb, link or _match_link(match))
+    return ids
+
+
+def _notify_result(match, verb):
+    """The teams, then their followers (#372), who aren't members.
+
+    Followers get the match page, since they may not follow the schedule.
+    """
+    members = _notify_match_teams(match, verb, _match_link(match))
+    followers = set(
+        TeamFollow.objects.filter(
+            team_id__in=(match.home_team_id, match.away_team_id)
+        ).values_list("user_id", flat=True)
+    )
+    _notify_ids(followers - members, verb, reverse("matches:detail", args=[match.pk]))
 
 
 def _score_values(match):
@@ -185,19 +208,15 @@ def match_saved(sender, instance, created, update_fields=None, raw=False, **kwar
     if saved is not None and not saved.intersection(MATCH_SCORE_ATTRS):
         return
     if any(stored[attr] is None for attr in MATCH_SCORE_ATTRS):
-        _notify_match_teams(
-            instance, _score_verb(instance, *values), _match_link(instance)
-        )
+        _notify_result(instance, _score_verb(instance, *values))
 
 
 @receiver(score_recorded)
 def score_recorded_handler(sender, match=None, **kwargs):
     if match is None:
         return
-    _notify_match_teams(
-        match,
-        _score_verb(match, kwargs.get("home_score"), kwargs.get("away_score")),
-        _match_link(match),
+    _notify_result(
+        match, _score_verb(match, kwargs.get("home_score"), kwargs.get("away_score"))
     )
 
 
