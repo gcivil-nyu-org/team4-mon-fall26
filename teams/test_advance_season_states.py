@@ -425,5 +425,11 @@ class DeployConfigTests(SimpleTestCase):
             and not line.strip().startswith("#")
         ]
         self.assertEqual(keys, sorted(keys))  # Elastic Beanstalk runs them sorted
-        self.assertEqual(keys[-2:], ["03g_advance_season_states", "04_fix_permissions"])
+        # grant_awards runs after the season states, so newly closed seasons
+        # count, and before the permissions fix.
+        self.assertEqual(
+            keys[-3:],
+            ["03g_advance_season_states", "03h_grant_awards", "04_fix_permissions"],
+        )
         self.assertIn("manage.py advance_season_states || true", config)
+        self.assertIn("manage.py grant_awards || true", config)
