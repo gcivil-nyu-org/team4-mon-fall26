@@ -1,0 +1,4 @@
+# Obsidian per-user state. Shared settings in .obsidian/ stay tracked.
+.obsidian/workspace*.json
+.obsidian/cache
+.trash/

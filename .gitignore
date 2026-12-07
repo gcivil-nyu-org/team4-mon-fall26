@@ -21,6 +21,10 @@ media/
 # Elastic Beanstalk CLI local state (per developer, created by `eb init`)
 .elasticbeanstalk/
 
+# Claude Code per-user state. Shared rules and agents in .claude/ stay tracked.
+.claude/worktrees/
+.claude/settings.local.json
+
 # Editors / OS
 .idea/
 .vscode/
