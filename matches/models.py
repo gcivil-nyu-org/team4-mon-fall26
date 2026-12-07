@@ -524,3 +524,37 @@ class MVPVote(models.Model):
 
     def __str__(self):
         return f"{display_name(self.voter)} voted {display_name(self.nominee)} in {self.match}"
+
+
+class Pick(models.Model):
+    """A user's Pick'em call for an upcoming match (#374).
+
+    The rules (open for the next 7 days, closed at kick-off, draws only where
+    the sport allows them) live in matches/pickem.py.
+    """
+
+    class Choice(models.TextChoices):
+        HOME = "home", "Home"
+        DRAW = "draw", "Draw"
+        AWAY = "away", "Away"
+
+    match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="picks")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="picks"
+    )
+    choice = models.CharField(max_length=4, choices=Choice.choices)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match", "user"], name="unique_pick_per_match"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(choice__in=["home", "draw", "away"]),
+                name="pick_choice_valid",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{display_name(self.user)} picked {self.get_choice_display()} in {self.match}"

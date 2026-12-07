@@ -5,6 +5,7 @@ from . import (
     comment_views,
     leaderboard_views,
     mvp_views,
+    pickem_views,
     reaction_views,
     round_robin_views,
     views,
@@ -16,6 +17,8 @@ urlpatterns = [
     path("<int:pk>/", views.match_detail, name="detail"),
     path("<int:pk>/reactions/", reaction_views.toggle_reaction, name="toggle_reaction"),
     path("<int:pk>/mvp/", mvp_views.vote_mvp, name="vote_mvp"),
+    path("<int:pk>/pick/", pickem_views.make_pick, name="make_pick"),
+    path("pickem/", pickem_views.pickem, name="pickem"),
     path(
         "<int:pk>/availability/",
         availability_views.set_availability,
