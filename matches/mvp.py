@@ -16,11 +16,18 @@ teams. A score-sheet edit that removes an appearance drops its votes.
 """
 
 import datetime
+from collections import defaultdict
 from dataclasses import dataclass
 
+from django.contrib.auth import get_user_model
 from django.utils import timezone
 
-from .models import MatchAppearance, MVPVote
+from profiles.models import PlayerProfile
+from teams.models import Team
+
+from .models import Match, MatchAppearance, MVPVote, PlayerStat
+from .schedule import scoring_event_types
+from .standings import counted_matches
 from .stats import _name_key
 
 VOTE_WINDOW = datetime.timedelta(hours=48)
@@ -144,3 +151,74 @@ def valid_nominee(match, voter, nominee_id):
         .first()
     )
     return appearance.player if appearance else None
+
+
+@dataclass
+class SeasonMVP:
+    player: object
+    team: object
+    awards: int  # Match MVP awards this season.
+
+
+def season_mvps(season, now=None):
+    """The players with the most Match MVP awards in the season, ties shared.
+
+    Only matches whose vote has closed count, with the match page's winner
+    rule. Players who opted out of leaderboards are left out. Eight queries
+    at most, whatever the number of matches or votes.
+    """
+    now = now or timezone.now()
+    matches = counted_matches().filter(season=season, ends_at__lt=now - VOTE_WINDOW)
+    votes = defaultdict(list)
+    for match_id, voter, nominee in MVPVote.objects.filter(
+        match__in=matches
+    ).values_list("match_id", "voter_id", "nominee_id"):
+        votes[match_id].append((voter, nominee))
+    if not votes:
+        return []
+    teams_by_match = defaultdict(dict)  # match -> {player: team}
+    for match_id, player_id, team_id in MatchAppearance.objects.filter(
+        match_id__in=votes
+    ).values_list("match_id", "player_id", "team_id"):
+        teams_by_match[match_id][player_id] = team_id
+    sport_of = dict(
+        Match.objects.filter(pk__in=votes).values_list("pk", "home_team__sport_id")
+    )
+    scoring = scoring_event_types(set(sport_of.values()))
+    scoring_type = {
+        match_id: scoring[sport].pk
+        for match_id, sport in sport_of.items()
+        if sport in scoring
+    }
+    scored = defaultdict(dict)  # match -> {player: scoring stat}
+    for match_id, player_id, event_type_id, value in PlayerStat.objects.filter(
+        match_id__in=votes, event_type__in=set(scoring_type.values())
+    ).values_list("match_id", "player_id", "event_type_id", "value"):
+        if scoring_type.get(match_id) == event_type_id:
+            scored[match_id][player_id] = value
+    users = get_user_model().objects.in_bulk(
+        {pk for played in teams_by_match.values() for pk in played}
+    )
+    awards = defaultdict(int)  # (player, team) -> awards
+    for match_id, match_votes in votes.items():
+        played = teams_by_match[match_id]
+        winner = best_nominee(
+            counted_votes(match_votes, played), scored[match_id], users
+        )
+        if winner is not None:
+            awards[(winner, played[winner])] += 1
+    hidden = set(
+        PlayerProfile.objects.filter(
+            show_on_leaderboards=False, user_id__in={p for p, _ in awards}
+        ).values_list("user_id", flat=True)
+    )
+    awards = {key: n for key, n in awards.items() if key[0] not in hidden}
+    if not awards:
+        return []
+    most = max(awards.values())
+    top = [key for key, n in awards.items() if n == most]
+    team_objects = Team.objects.in_bulk({team for _, team in top})
+    return sorted(
+        (SeasonMVP(users[player], team_objects[team], most) for player, team in top),
+        key=lambda row: _name_key(row.player),
+    )
