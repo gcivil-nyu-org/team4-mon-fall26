@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% load ui teams_extras %}
+{% block title %}{{ season.name }} awards · PlayNYU{% endblock %}
+{% block content %}
+  <div class="page-header d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div class="min-w-0">
+      <div class="subheader">{{ season.name }}</div>
+      <h1>Season awards</h1>
+      <div class="page-meta">{% include "components/season_state_badge.html" %} {% if is_final %}Final awards for the closed season.{% else %}So far: these can change until the season closes.{% endif %}</div>
+    </div>
+    <a class="btn btn-outline-secondary" href="{% url 'matches:season_standings' season.pk %}"><i aria-hidden="true" class="ti ti-arrow-left me-1"></i>Standings</a>
+  </div>
+
+  {% if champion %}
+    <div class="row row-cards mb-3">
+      <div class="col-md-6">
+        <div class="card">
+          <div class="card-body d-flex align-items-center gap-3">
+            <span class="avatar avatar-md rounded-circle bg-yellow-lt" aria-hidden="true"><i class="ti ti-trophy"></i></span>
+            <div class="min-w-0">
+              <div class="subheader">{% if is_final %}Champion{% else %}Leading{% endif %}</div>
+              {% include "components/team_link.html" with team=champion.team size="sm" %}
+              <div class="small text-secondary pn-num">{{ champion.won }}–{{ champion.drawn }}–{{ champion.lost }} · {{ champion.points }} pts</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% if runner_up %}
+        <div class="col-md-6">
+          <div class="card">
+            <div class="card-body d-flex align-items-center gap-3">
+              <span class="avatar avatar-md rounded-circle bg-secondary-lt" aria-hidden="true"><i class="ti ti-medal"></i></span>
+              <div class="min-w-0">
+                <div class="subheader">Runner-up</div>
+                {% include "components/team_link.html" with team=runner_up.team size="sm" %}
+                <div class="small text-secondary pn-num">{{ runner_up.won }}–{{ runner_up.drawn }}–{{ runner_up.lost }} · {{ runner_up.points }} pts</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <div class="card mb-3">
+    <div class="card-header"><h3 class="card-title">Stat leaders</h3></div>
+    {% if stat_awards %}
+      <div class="list-group list-group-flush">
+        {% for award in stat_awards %}
+          <div class="list-group-item d-flex align-items-center gap-3">
+            <div class="flex-fill min-w-0">
+              <div class="subheader">{{ award.event_type.name }} leader{% if not season.sport_id %} · {{ award.sport.name }}{% endif %}</div>
+              {% for row in award.rows %}
+                <div class="d-flex align-items-center gap-2 mt-1{% if row.player.pk == user.pk %} pn-row-me{% endif %}">
+                  {% include "components/avatar.html" with person=row.player size="xs" %}
+                  {% if row.player.is_active %}<a class="text-reset fw-medium" href="{% profile_url row.player %}">{{ row.player|display_name }}</a>{% else %}<span class="fw-medium">{{ row.player|display_name }}</span>{% endif %}
+                  {% if row.team %}<span class="small text-secondary">· {{ row.team.name }}</span>{% endif %}
+                </div>
+              {% endfor %}
+            </div>
+            <div class="h2 mb-0 pn-num">{{ award.rows.0.total }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">
+        <div class="empty-icon"><i aria-hidden="true" class="ti ti-chart-bar"></i></div>
+        <p class="empty-title">No stats yet</p>
+        <p class="empty-subtitle text-secondary">Stat leaders appear after a scorekeeper records player stats.</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Iron players</h3>
+      <div class="card-actions small text-secondary">Played every match, at least {{ iron_min }}.</div>
+    </div>
+    {% if iron_players %}
+      <div class="list-group list-group-flush">
+        {% for team, players in iron_players %}
+          <div class="list-group-item">
+            {% include "components/team_link.html" with team=team size="xs" %}
+            <div class="small mt-1">{% for player in players %}{{ player|display_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">
+        <div class="empty-icon"><i aria-hidden="true" class="ti ti-barbell"></i></div>
+        <p class="empty-title">No iron players yet</p>
+        <p class="empty-subtitle text-secondary">A player who plays every one of their team's matches, at least {{ iron_min }}, shows up here.</p>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if not champion %}
+    <p class="text-secondary mt-3">Team awards appear after the first match with a final score.</p>
+  {% endif %}
+{% endblock %}

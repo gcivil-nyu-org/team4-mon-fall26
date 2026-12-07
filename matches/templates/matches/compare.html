@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% load ui teams_extras %}
+{% block title %}Compare players · PlayNYU{% endblock %}
+{% block content %}
+  <div class="page-header mb-4">
+    <div class="subheader">{% if season %}{{ season.name }}{% else %}All seasons{% endif %}{% if sport %} · {{ sport.name }}{% endif %}</div>
+    <h1>Compare players</h1>
+    <div class="page-meta">Stats from matches with a final score. Bold marks the higher per-game value.</div>
+  </div>
+
+  {% if sports %}
+    <div class="card mb-3">
+      <div class="card-body">
+        <form class="row g-2 align-items-end" method="get" action="{% url 'matches:compare' %}">
+          <div class="col-sm-6 col-lg-2">
+            <label class="form-label" for="compare-sport">Sport</label>
+            <select class="form-select" id="compare-sport" name="sport">
+              {% for option in sports %}<option value="{{ option.pk }}"{% if sport and option.pk == sport.pk %} selected{% endif %}>{{ option.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="compare-season">Season</label>
+            <select class="form-select" id="compare-season" name="season">
+              <option value="">All seasons</option>
+              {% for option in seasons %}<option value="{{ option.pk }}"{% if season and option.pk == season.pk %} selected{% endif %}>{{ option.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="compare-a">First player</label>
+            <select class="form-select" id="compare-a" name="a">
+              <option value="">Choose a player</option>
+              {% for player in players %}<option value="{{ player.pk }}"{% if chosen.0 and player.pk == chosen.0.pk %} selected{% endif %}>{{ player|display_name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="compare-b">Second player</label>
+            <select class="form-select" id="compare-b" name="b">
+              <option value="">Choose a player</option>
+              {% for player in players %}<option value="{{ player.pk }}"{% if chosen.1 and player.pk == chosen.1.pk %} selected{% endif %}>{{ player|display_name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-lg-1">
+            <button class="btn btn-outline-secondary w-100" type="submit">Compare</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="card">
+    {% if rows %}
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table">
+          <thead>
+            <tr>
+              <th>Stat</th>
+              {% for player in chosen %}
+                <th class="text-end">
+                  <div class="d-inline-flex align-items-center gap-2">
+                    {% include "components/avatar.html" with person=player size="xs" %}
+                    {% if player.is_active %}<a class="text-reset" href="{% profile_url player %}">{{ player|display_name }}</a>{% else %}{{ player|display_name }}{% endif %}
+                  </div>
+                </th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td title="Games played">Games played</td>
+              {% for count in games %}<td class="text-end pn-num">{{ count }}</td>{% endfor %}
+            </tr>
+            {% for row in rows %}
+              <tr>
+                <td>{{ row.event_type.name }}</td>
+                {% for total, average, higher in row.cells %}
+                  <td class="text-end pn-num{% if higher %} fw-bold{% endif %}">
+                    {{ total }}
+                    <div class="small text-secondary">{% if average is None %}–{% else %}{{ average }} per game{% endif %}{% if higher %}<span class="visually-hidden"> (higher)</span>{% endif %}</div>
+                  </td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <div class="empty-icon"><i aria-hidden="true" class="ti ti-arrows-left-right"></i></div>
+        {% if not sports %}
+          <p class="empty-title">No stats yet</p>
+          <p class="empty-subtitle text-secondary">A League Admin adds sports and event types in League setup.</p>
+        {% elif not players %}
+          <p class="empty-title">No players to compare</p>
+          <p class="empty-subtitle text-secondary">Players show up here after they play a match with a final score.</p>
+        {% else %}
+          <p class="empty-title">Choose two players</p>
+          <p class="empty-subtitle text-secondary">Pick two different players of {{ sport.name }} to see their stats side by side.</p>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

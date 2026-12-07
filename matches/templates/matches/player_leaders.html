@@ -8,34 +8,15 @@
       <h1>Player leaders</h1>
       <div class="page-meta">Player stats from matches with a final score.</div>
     </div>
-    {% if sports %}
-      <form class="d-flex flex-wrap align-items-end gap-2" method="get" action="{% url 'matches:player_leaders' %}">
-        <div>
-          <label class="form-label" for="leaders-sport">Sport</label>
-          <select class="form-select" id="leaders-sport" name="sport">
-            {% for option in sports %}
-              <option value="{{ option.pk }}"{% if sport and option.pk == sport.pk %} selected{% endif %}>{{ option.name }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div>
-          <label class="form-label" for="leaders-season">Season</label>
-          <select class="form-select" id="leaders-season" name="season">
-            {% for option in seasons %}
-              <option value="{{ option.pk }}"{% if season and option.pk == season.pk %} selected{% endif %}>{{ option.name }}</option>
-            {% endfor %}
-            <option value="{{ all_seasons }}"{% if not season %} selected{% endif %}>All seasons</option>
-          </select>
-        </div>
-        <button class="btn btn-outline-secondary" type="submit">Show</button>
-      </form>
-    {% endif %}
+    {% url 'matches:player_leaders' as filter_action %}
+    {% include "matches/_stat_filters.html" %}
   </div>
 
   <div class="card">
     {% if boards %}
       <div class="card-header">
         <div><h3 class="card-title">Leaders</h3><div class="small text-secondary">Top {{ limit }} for each stat</div></div>
+        <div class="card-actions"><a class="btn btn-sm btn-ghost-secondary" href="{% url 'matches:records' %}{{ other_page_query }}"><i aria-hidden="true" class="ti ti-trophy me-1"></i>Single-game records</a></div>
       </div>
       <div class="card-header">
         <ul class="nav nav-tabs card-header-tabs flex-nowrap overflow-x-auto overflow-y-hidden text-nowrap position-relative" role="tablist" aria-label="Leaders by stat">

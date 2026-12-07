@@ -1,0 +1,18 @@
+{# Home: latest results. See docs/DESIGN.md, "Home / dashboard panels". #}
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title">Around the league</h3>
+    <div class="card-actions"><a href="{% url 'matches:recaps' %}">All recaps</a></div>
+  </div>
+  {% if recaps %}
+    <div class="list-group list-group-flush">
+      {% for recap in recaps %}{% include "matches/_recap_row.html" %}{% endfor %}
+    </div>
+  {% else %}
+    <div class="empty">
+      <div class="empty-icon"><i aria-hidden="true" class="ti ti-scoreboard"></i></div>
+      <p class="empty-title">No results yet</p>
+      <p class="empty-subtitle text-secondary">Results show up here after a match gets a final score.</p>
+    </div>
+  {% endif %}
+</div>
