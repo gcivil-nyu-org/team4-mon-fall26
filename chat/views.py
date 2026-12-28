@@ -7,8 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
-from accounts.roles import LEAGUE_ADMIN_ROLE, has_role
-from forums.views import _report_form
+from accounts.roles import require_league_admin
 from teams.models import Roster, Team
 
 from .forms import MessageForm, NewConversationForm, selected_people
@@ -28,7 +27,7 @@ from .inbox import (
     start_group,
 )
 from .models import Block, Conversation, ConversationMember, Message
-from .moderation import flagged_content, queue_label
+from .moderation import flagged_content, moderate, report_form
 from .names import conversation_label
 from .signals import announcement_pinned
 
@@ -41,11 +40,6 @@ def _get_team_for_member(team_pk, user):
     if not team.roster.filter(player=user).exists():
         raise Http404
     return team
-
-
-def _require_league_admin(user):
-    if not (getattr(user, "is_superuser", False) or has_role(user, LEAGUE_ADMIN_ROLE)):
-        raise PermissionDenied("Only League Admins can moderate chat.")
 
 
 @login_required
@@ -145,7 +139,7 @@ def flag_message(request, pk, message_pk):
     chat = get_conversation_for(request.user, pk)
     message = get_object_or_404(chat.messages, pk=message_pk, is_hidden=False)
     return_url = reverse("chat:conversation", args=[chat.pk])
-    return _report_form(request, message, "Message", return_url)
+    return report_form(request, message, "Message", return_url)
 
 
 def _require_team_captain(chat, user):
@@ -302,14 +296,14 @@ def leave_group(request, pk):
 
 @login_required
 def moderation_queue(request):
-    _require_league_admin(request.user)
+    require_league_admin(request.user, "Only League Admins can moderate chat.")
     return render(request, "chat/moderation_queue.html", flagged_content())
 
 
 @login_required
 @require_POST
 def moderate_message(request, message_pk):
-    _require_league_admin(request.user)
+    require_league_admin(request.user, "Only League Admins can moderate chat.")
     # Only reported messages. Admins get no access to unreported chats.
     message = get_object_or_404(
         Message.objects.filter(is_flagged=True, is_hidden=False).select_related(
@@ -317,20 +311,4 @@ def moderate_message(request, message_pk):
         ),
         pk=message_pk,
     )
-    label = queue_label(message.conversation)
-    action = request.POST.get("action")
-    if action == "dismiss":
-        message.is_flagged = False
-        message.report_reason = ""
-        message.save(update_fields=["is_flagged", "report_reason"])
-        django_messages.success(request, "Report dismissed.")
-    elif action == "hide":
-        message.is_hidden = True
-        message.is_flagged = False
-        message.report_reason = ""
-        message.save(update_fields=["is_hidden", "is_flagged", "report_reason"])
-        django_messages.success(request, f"Message hidden from {label}.")
-    else:
-        django_messages.error(request, "Choose dismiss or hide.")
-        return redirect("chat:moderation_queue")
-    return redirect("chat:moderation_queue")
+    return moderate(request, message, "Message")

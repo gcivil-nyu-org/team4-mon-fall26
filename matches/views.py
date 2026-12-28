@@ -10,17 +10,16 @@ from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from accounts.roles import (
-    LEAGUE_ADMIN_ROLE,
     SCOREKEEPER_ROLE,
     has_role,
+    is_league_admin,
+    require_league_admin,
     users_with_role,
 )
 from facilities.maps import map_marker
-from forums.views import can_moderate
 from teams.event_types import scoring_event_type
 from teams.models import Roster, Season
 from teams.season_rules import SeasonAction, SeasonState
-from teams.views import _require_league_admin
 
 from .calendar import match_calendar
 from .forms import MatchCommentForm, MatchForm, ScheduleFilterForm
@@ -75,7 +74,7 @@ def _schedulable_seasons():
 @login_required
 def manage_matches(request):
     """League Admin list of matches, optionally filtered to one season."""
-    _require_league_admin(request.user)
+    require_league_admin(request.user)
     seasons = Season.objects.visible_to_players().order_by("name")
     season = None
     matches = Match.objects.select_related(
@@ -113,8 +112,7 @@ def my_matches(request):
         "matches/my_matches.html",
         {
             "groups": group_assigned_matches(request.user),
-            "can_see_drafts": request.user.is_superuser
-            or has_role(request.user, LEAGUE_ADMIN_ROLE),
+            "can_see_drafts": is_league_admin(request.user),
             "nav_section": "my_matches",
         },
     )
@@ -123,7 +121,7 @@ def my_matches(request):
 @login_required
 def match_form(request, pk=None):
     """Create a match in a chosen season, or edit an existing one."""
-    _require_league_admin(request.user)
+    require_league_admin(request.user)
     match = (
         get_object_or_404(Match.objects.select_related("season"), pk=pk) if pk else None
     )
@@ -180,7 +178,7 @@ def match_form(request, pk=None):
 @login_required
 @require_POST
 def cancel_match(request, pk):
-    _require_league_admin(request.user)
+    require_league_admin(request.user)
     match = get_object_or_404(Match, pk=pk)
     if match.is_cancelled:
         messages.info(request, f"{match} was already cancelled.")
@@ -247,7 +245,7 @@ def _score_form(request, match, first_only):
 @login_required
 def record_score(request, pk):
     """League Admins enter or correct a match score. Corrections overwrite."""
-    _require_league_admin(request.user)
+    require_league_admin(request.user)
     return _score_match(request, pk, first_only=False)
 
 
@@ -350,6 +348,7 @@ def match_detail(request, pk):
         status = "awaiting"
     else:
         status = "scheduled"
+    is_admin = is_league_admin(user)
     facility = match.facility
     table = standings_table(match, teams, results)
     standings_url = reverse("matches:season_standings", args=[match.season_id])
@@ -369,7 +368,7 @@ def match_detail(request, pk):
             "status": status,
             "stats_recorded": stats_recorded,
             "stats_missing": show_stats and not stats_recorded,
-            "score_url": _score_url(user, match),
+            "score_url": _score_url(user, match, is_admin),
             "top_performers": leaders,
             "standings_table": table,
             "movement": table.movements if table is not None else None,
@@ -385,8 +384,8 @@ def match_detail(request, pk):
             "standings_url": standings_url,
             "comments": match.comments.select_related("author"),
             "comment_form": comment_form,
-            "can_moderate": can_moderate(user),
-            **availability_context(match, user),
+            "can_moderate": is_admin,
+            **availability_context(match, user, is_admin=is_admin),
             "prediction": predict(match),
             **mvp_context(match, user, sheets, scoring),
             "nav_section": "schedule",
@@ -394,9 +393,8 @@ def match_detail(request, pk):
     )
 
 
-def _score_url(user, match):
+def _score_url(user, match, is_admin):
     """The score page the viewer may use for this match, or None."""
-    is_admin = user.is_superuser or has_role(user, LEAGUE_ADMIN_ROLE)
     if is_admin and match.can_record_score:
         return reverse("matches:score", args=[match.pk])
     if (

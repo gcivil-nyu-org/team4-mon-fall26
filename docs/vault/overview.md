@@ -30,6 +30,14 @@ The order matches `INSTALLED_APPS` in `playnyu/settings.py`.
 - Shared partials: `templates/components/`.
 - WSGI: `playnyu.wsgi:application` (`.ebextensions/django.config`).
 
+## Where to change shared behavior
+
+- Check League Admin access in `accounts/roles.py`. Keep role changes and their transactional checks in `accounts/role_admin.py`.
+- Edit player and captain pages in `teams/views.py`. Edit league setup and free-agent placement in `teams/setup_views.py`.
+- Handle reports in `chat/moderation.py`. Hide chat messages to preserve history. Audit deletions of forum posts and match comments.
+- Look in `matches/leaderboards.py` for visibility filters, `matches/stats.py` for totals and `matches/standings.py` for tie handling.
+- Change shared venue selection and match creation in `matches/management/seeding.py`. Each command still owns its schedule and score rules.
+
 ## Main data flow
 
 Verified in `teams/models.py` and `matches/models.py`.

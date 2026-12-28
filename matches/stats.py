@@ -418,16 +418,18 @@ def team_stat_totals(team, user):
     ]
 
 
-def _stat_totals_by(group, **filters):
+def stat_totals_by(group, *conditions, **filters):
     """Count games and sum each event type by player or by team."""
     games = dict(
-        MatchAppearance.objects.filter(**filters)
+        MatchAppearance.objects.filter(*conditions, **filters)
         .values_list(group)
         .annotate(n=Count("match", distinct=True))
     )
     totals = {
         (group_id, event_type_id): total
-        for group_id, event_type_id, total in PlayerStat.objects.filter(**filters)
+        for group_id, event_type_id, total in PlayerStat.objects.filter(
+            *conditions, **filters
+        )
         .values_list(group, "event_type_id")
         .annotate(total=Sum("value"))
     }
@@ -448,7 +450,7 @@ def team_player_stats(team, user):
     roster_ids = set(
         Roster.objects.filter(team=team).values_list("player_id", flat=True)
     )
-    game_counts, stat_sums = _stat_totals_by("player_id", match__in=matches, team=team)
+    game_counts, stat_sums = stat_totals_by("player_id", match__in=matches, team=team)
     player_ids = roster_ids.union(game_counts)
     players = get_user_model().objects.in_bulk(player_ids)
     rows = [
@@ -489,7 +491,7 @@ def player_season_stats(player, user):
         .distinct()
     )
     team_ids = [team.pk for team in teams]
-    game_counts, stat_sums = _stat_totals_by(
+    game_counts, stat_sums = stat_totals_by(
         "team_id", player=player, match__in=matches, team_id__in=team_ids
     )
     types_by_sport = {}

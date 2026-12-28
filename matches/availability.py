@@ -9,7 +9,7 @@ never see them. "Can't go" shows as a count only, so nobody is singled out.
 
 from dataclasses import dataclass, field
 
-from accounts.roles import LEAGUE_ADMIN_ROLE, has_role
+from accounts.roles import is_league_admin
 from core.names import display_name
 from teams.models import Roster
 
@@ -49,10 +49,10 @@ def roster_team(match, user, rosters=None):
     return entry.team if entry else None
 
 
-def availability_context(match, user):
+def availability_context(match, user, *, is_admin=None):
     """What the match page shows about availability, or {} when nothing.
 
-    Three queries: both rosters, the answers, and the League Admin check.
+    Reuse the match page’s League Admin check when available.
     """
     if not is_open(match):
         return {}
@@ -62,7 +62,8 @@ def availability_context(match, user):
         ).select_related("player", "team__sport")
     )
     my_team = roster_team(match, user, rosters)
-    is_admin = user.is_superuser or has_role(user, LEAGUE_ADMIN_ROLE)
+    if is_admin is None:
+        is_admin = is_league_admin(user)
     if my_team is None and not is_admin:
         return {}
     answers = {

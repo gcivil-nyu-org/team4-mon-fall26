@@ -14,32 +14,20 @@ it daily.
 Locally: python manage.py advance_season_states [--today YYYY-MM-DD] [--dry-run]
 """
 
-import datetime
-
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
 from teams.models import Season
 from teams.season_rules import SeasonState
-
-
-def parse_date(value):
-    try:
-        return datetime.date.fromisoformat(value)
-    except ValueError:
-        raise CommandError(f"--today must be YYYY-MM-DD, not {value!r}.")
+from teams.semesters import add_today_argument
 
 
 class Command(BaseCommand):
     help = "Make open seasons active and active seasons closed, by date."
 
     def add_arguments(self, parser):
-        parser.add_argument(
-            "--today",
-            type=parse_date,
-            help="Use this date (YYYY-MM-DD) as today. For tests and local checks.",
-        )
+        add_today_argument(parser)
         parser.add_argument(
             "--dry-run",
             action="store_true",

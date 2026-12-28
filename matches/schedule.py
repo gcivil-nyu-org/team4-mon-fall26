@@ -10,7 +10,7 @@ from django.db.models import Count, F, Q, prefetch_related_objects
 from django.db.models.functions import Lower
 from django.utils import timezone
 
-from accounts.roles import LEAGUE_ADMIN_ROLE, has_role
+from accounts.roles import is_league_admin
 from teams.event_types import scoring_event_type
 from teams.models import EventType, Roster, Season
 from teams.semesters import current_semester
@@ -20,7 +20,7 @@ from .models import Match, PlayerStat
 
 def seasons_visible_to(user):
     """League Admins set up draft seasons, so only they can see them."""
-    if user.is_superuser or has_role(user, LEAGUE_ADMIN_ROLE):
+    if is_league_admin(user):
         return Season.objects.all()
     return Season.objects.visible_to_players()
 

@@ -51,3 +51,11 @@ def parse_date(value):
         return datetime.date.fromisoformat(value)
     except ValueError:
         raise CommandError(f"--today must be YYYY-MM-DD, not {value!r}.")
+
+
+def add_today_argument(parser):
+    parser.add_argument(
+        "--today",
+        type=parse_date,
+        help="Use this date (YYYY-MM-DD) as today. For tests and local checks.",
+    )

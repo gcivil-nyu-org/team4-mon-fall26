@@ -1,22 +1,18 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db import IntegrityError, transaction
-from django.db.models import Count, Exists, F, OuterRef, Q
+from django.db import transaction
+from django.db.models import F, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
-from django.utils.dateformat import format as date_format
 from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from accounts.placeholders import placeholder_for, send_invite_email_safely
-from core.names import display_name
-from accounts.role_admin import league_admin_count, listable_users
-from accounts.roles import LEAGUE_ADMIN_ROLE, SCOREKEEPER_ROLE, has_role
+from accounts.roles import is_league_admin
 from chat.models import Conversation
-from facilities.models import Facility
+from core.names import display_name
 from matches.match_context import recent_form
 from matches.models import Match
 from matches.schedule import seasons_visible_to, team_schedule
@@ -24,43 +20,25 @@ from matches.standings import standings_by_team
 from matches.stats import team_player_stats, team_stat_totals
 from notifications.signals import captain_changed
 
-from .default_seasons import created_seasons_message, ensure_default_seasons
 from .follows import visible_team
 from .forms import (
     AddPlayerForm,
     CaptainHandoffForm,
-    DivisionCreateForm,
-    EventTypeForm,
     FreeAgentFilterForm,
     FreeAgentRequestForm,
-    SeasonForm,
-    SportForm,
     TeamCreateForm,
 )
 from .models import (
     Division,
-    EventType,
     FreeAgentRequest,
     Roster,
     Season,
     Sport,
     Team,
     season_team_for,
+    on_season_roster,
 )
-from .season_rules import (
-    ALLOWED_TRANSITIONS,
-    SeasonAction,
-    SeasonState,
-    division_matches,
-)
-
-# Button labels for each allowed state change on the League Admin seasons page.
-TRANSITION_LABELS = {
-    (SeasonState.DRAFT, SeasonState.OPEN): "Open registration",
-    (SeasonState.OPEN, SeasonState.DRAFT): "Move back to draft",
-    (SeasonState.OPEN, SeasonState.ACTIVE): "Start season",
-    (SeasonState.ACTIVE, SeasonState.CLOSED): "Close season",
-}
+from .season_rules import SeasonAction
 
 FREE_AGENTS_PER_PAGE = 20
 
@@ -216,8 +194,7 @@ def create_team(request):
             "form": form,
             "has_sports": form.fields["sport"].queryset.exists(),
             "has_open_seasons": form.fields["season"].queryset.exists(),
-            "is_league_admin": request.user.is_superuser
-            or has_role(request.user, LEAGUE_ADMIN_ROLE),
+            "is_league_admin": is_league_admin(request.user),
         },
     )
 
@@ -469,15 +446,6 @@ def disband_team(request, pk):
     return redirect("teams:list")
 
 
-def _on_season_roster():
-    """True for a free agent request whose player is on a team that season."""
-    return Exists(
-        Roster.objects.filter(
-            player_id=OuterRef("player_id"), team__season_id=OuterRef("season_id")
-        )
-    )
-
-
 @login_required
 def free_agent_pool(request):
     current_requests = (
@@ -534,7 +502,7 @@ def free_agent_pool(request):
         FreeAgentRequest.objects.filter(
             season__in=filter_form.fields["season"].queryset, player__is_active=True
         )
-        .exclude(_on_season_roster())
+        .exclude(on_season_roster())
         .select_related("player", "sport", "division", "season")
         .order_by("requested_at", "pk")
     )
@@ -593,381 +561,3 @@ def cancel_free_agent_request(request, pk):
         else:
             messages.info(request, "That request has already been processed.")
     return redirect("teams:free_agent_pool")
-
-
-def _require_league_admin(user):
-    if not (user.is_superuser or has_role(user, LEAGUE_ADMIN_ROLE)):
-        raise PermissionDenied("League Admin access is required.")
-
-
-@login_required
-def manage_free_agents(request):
-    _require_league_admin(request.user)
-    seasons = Season.objects.allowing(SeasonAction.MATCH_FREE_AGENTS).annotate(
-        request_count=Count("free_agent_requests")
-    )
-    return render(
-        request,
-        "teams/manage_free_agents.html",
-        {"seasons": seasons, "nav_section": "league_setup"},
-    )
-
-
-@login_required
-def league_setup(request):
-    """League Admin hub linking to every E2 configuration page."""
-    _require_league_admin(request.user)
-    counts = {
-        "seasons": Season.objects.count(),
-        "sports": Sport.objects.count(),
-        "event_types": EventType.objects.count(),
-        "divisions": Division.objects.count(),
-        "waiting_requests": FreeAgentRequest.objects.filter(
-            season__in=Season.objects.allowing(SeasonAction.MATCH_FREE_AGENTS)
-        ).count(),
-        "upcoming_matches": Match.objects.scheduled()
-        .filter(
-            starts_at__gte=timezone.now(),
-            season__in=Season.objects.allowing(SeasonAction.SCHEDULE_MATCH),
-        )
-        .count(),
-        "facilities": Facility.objects.count(),
-        "league_admins": league_admin_count(),
-        "scorekeepers": listable_users()
-        .filter(groups__name=SCOREKEEPER_ROLE)
-        .distinct()
-        .count(),
-    }
-    return render(
-        request,
-        "teams/league_setup.html",
-        {"counts": counts, "nav_section": "league_setup"},
-    )
-
-
-@login_required
-def manage_divisions(request):
-    _require_league_admin(request.user)
-    seasons = Season.objects.order_by("-start_date", "name")
-    return render(
-        request,
-        "teams/manage_divisions.html",
-        {"seasons": seasons, "nav_section": "league_setup"},
-    )
-
-
-@login_required
-def manage_season_free_agents(request, season_pk):
-    _require_league_admin(request.user)
-    season = get_object_or_404(
-        Season.objects.allowing(SeasonAction.MATCH_FREE_AGENTS), pk=season_pk
-    )
-    free_agents = (
-        FreeAgentRequest.objects.filter(season=season)
-        .exclude(_on_season_roster())
-        .select_related("player", "division")
-        .order_by("requested_at", "pk")
-    )
-    teams = list(
-        Team.objects.filter(season=season)
-        .annotate(roster_count=Count("roster"))
-        .select_related("division")
-        .order_by("pk")
-    )
-    available_spots = sum(
-        max(0, team.max_roster_size - team.roster_count) for team in teams
-    )
-    return render(
-        request,
-        "teams/manage_free_agents.html",
-        {
-            "season": season,
-            "free_agents": free_agents,
-            "teams": teams,
-            "available_spots": available_spots,
-            "nav_section": "league_setup",
-        },
-    )
-
-
-@login_required
-def manage_season_divisions(request, season_pk):
-    _require_league_admin(request.user)
-    season = get_object_or_404(Season, pk=season_pk)
-    form = DivisionCreateForm(request.POST or None, season=season)
-    if request.method == "POST" and form.is_valid():
-        try:
-            with transaction.atomic():
-                division = form.save()
-        except IntegrityError:
-            form.add_error(
-                "name", "A division with this name already exists in this season."
-            )
-        else:
-            messages.success(request, f"Added {division.name} to {season.name}.")
-            return redirect("teams:manage_season_divisions", season_pk=season.pk)
-    divisions = Division.objects.filter(season=season).order_by("name", "pk")
-    return render(
-        request,
-        "teams/manage_divisions.html",
-        {
-            "season": season,
-            "form": form,
-            "divisions": divisions,
-            "nav_section": "league_setup",
-        },
-    )
-
-
-@login_required
-@require_POST
-def match_free_agents(request, season_pk):
-    _require_league_admin(request.user)
-    matched = 0
-    stale = 0
-
-    with transaction.atomic():
-        season = get_object_or_404(
-            Season.objects.allowing(SeasonAction.MATCH_FREE_AGENTS).select_for_update(),
-            pk=season_pk,
-        )
-        free_agents = list(
-            FreeAgentRequest.objects.filter(season=season)
-            .select_for_update(of=("self",))
-            .select_related("player", "division")
-            .order_by("requested_at", "pk")
-        )
-        teams = list(
-            Team.objects.filter(season=season)
-            .select_for_update(of=("self",))
-            .select_related("season", "division")
-            .order_by("pk")
-        )
-        roster_counts = {team.pk: team.roster.count() for team in teams}
-
-        for free_agent in free_agents:
-            if season_team_for(free_agent.player, season) is not None:
-                free_agent.delete()
-                stale += 1
-                continue
-
-            available = [
-                team
-                for team in teams
-                if team.sport_id == free_agent.sport_id
-                and division_matches(team.division_id, free_agent.division_id)
-                and roster_counts[team.pk] < team.max_roster_size
-            ]
-            if not available:
-                continue
-
-            team = min(
-                available,
-                key=lambda candidate: (roster_counts[candidate.pk], candidate.pk),
-            )
-            Roster.objects.create(
-                team=team,
-                player=free_agent.player,
-                role=Roster.Role.PLAYER,
-            )
-            free_agent.delete()
-            roster_counts[team.pk] += 1
-            matched += 1
-
-        remaining = len(free_agents) - matched - stale
-
-    if remaining:
-        messages.info(
-            request,
-            f"Placed {matched} player(s). {remaining} remain in the pool because "
-            "no eligible team with an open spot matched their sport and division.",
-        )
-    else:
-        messages.success(request, f"Placed {matched} player(s) in {season.name}.")
-    return redirect("teams:manage_season_free_agents", season_pk=season.pk)
-
-
-@login_required
-def manage_sports(request):
-    """Display and manage sports for League Admins."""
-    _require_league_admin(request.user)
-
-    form = SportForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            sport = form.save()
-            seasons = ensure_default_seasons(sport)
-        messages.success(request, created_seasons_message(seasons))
-        return redirect("teams:manage_sports")
-
-    sports = Sport.objects.annotate(event_type_count=Count("event_types")).order_by(
-        "name"
-    )
-
-    return render(
-        request,
-        "teams/manage_sports.html",
-        {"form": form, "sports": sports, "nav_section": "league_setup"},
-    )
-
-
-@login_required
-def edit_sport(request, pk):
-    """League Admins change a sport's name and its periods."""
-    _require_league_admin(request.user)
-    sport = get_object_or_404(Sport, pk=pk)
-    form = SportForm(request.POST or None, instance=sport)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, f"Saved {sport}.")
-        return redirect("teams:manage_sports")
-    return render(
-        request,
-        "teams/edit_sport.html",
-        {"form": form, "sport": sport, "nav_section": "league_setup"},
-    )
-
-
-@login_required
-def manage_event_types(request):
-    """Display and manage event types for League Admins."""
-    _require_league_admin(request.user)
-
-    form = EventTypeForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Event type added successfully.")
-        return redirect("teams:manage_event_types")
-
-    event_types = EventType.objects.select_related("sport").order_by(
-        "sport__name", "name"
-    )
-
-    return render(
-        request,
-        "teams/manage_event_types.html",
-        {
-            "form": form,
-            "has_sports": Sport.objects.exists(),
-            "event_types": event_types,
-            "nav_section": "league_setup",
-        },
-    )
-
-
-@login_required
-@require_POST
-def set_scoring_event_type(request, pk):
-    """League Admins mark (scoring=on) or clear the sport's scoring stat."""
-    _require_league_admin(request.user)
-    event_type = get_object_or_404(EventType.objects.select_related("sport"), pk=pk)
-    sport = event_type.sport
-    mark = request.POST.get("scoring") == "on"
-    with transaction.atomic():
-        # Lock the sport's types, so two admins can't mark two at once.
-        list(EventType.objects.select_for_update().filter(sport=sport))
-        EventType.objects.filter(sport=sport, is_scoring=True).exclude(
-            pk=event_type.pk
-        ).update(is_scoring=False)
-        event_type.is_scoring = mark
-        event_type.save(update_fields=["is_scoring"])
-    if mark:
-        text = f"{event_type.name} is now the scoring stat for {sport.name}."
-    else:
-        text = f"{sport.name} has no scoring stat."
-    messages.success(request, text)
-    return redirect("teams:manage_event_types")
-
-
-def _season_transitions(season):
-    return [
-        {"state": target, "label": TRANSITION_LABELS[(season.state, target)]}
-        for target in SeasonState.values
-        if target in ALLOWED_TRANSITIONS.get(season.state, ())
-    ]
-
-
-def _season_hints(season):
-    """What advance_season_states does next to this season, for the seasons list."""
-    if not season.auto_state:
-        return []
-    hints = []
-    registers = season.state in (SeasonState.DRAFT, SeasonState.OPEN)
-    if registers and season.registration_closes_on:
-        closes = date_format(season.registration_closes_on, "M j, Y")
-        hints.append(f"Registration closes {closes}")
-    # An open season with no registration date never becomes active, so it
-    # never closes by date either.
-    if season.end_date and (
-        season.state == SeasonState.ACTIVE
-        or (registers and season.registration_closes_on)
-    ):
-        ends = date_format(season.end_date, "M j, Y")
-        hints.append(f"Closes automatically after {ends}")
-    return hints
-
-
-@login_required
-def manage_seasons(request):
-    _require_league_admin(request.user)
-    seasons = (
-        Season.objects.select_related("sport")
-        .annotate(team_count=Count("teams"))
-        .order_by("-start_date", "name")
-    )
-    rows = [
-        {
-            "season": season,
-            "transitions": _season_transitions(season),
-            "hints": _season_hints(season),
-        }
-        for season in seasons
-    ]
-    return render(
-        request,
-        "teams/manage_seasons.html",
-        {"rows": rows, "nav_section": "league_setup"},
-    )
-
-
-@login_required
-def season_form(request, pk=None):
-    _require_league_admin(request.user)
-    season = get_object_or_404(Season, pk=pk) if pk else None
-    if season and season.state == SeasonState.CLOSED:
-        messages.error(request, f"{season.name} is closed and can't be edited.")
-        return redirect("teams:manage_seasons")
-    form = SeasonForm(request.POST or None, instance=season)
-    if request.method == "POST" and form.is_valid():
-        saved = form.save()
-        if season:
-            messages.success(request, f"Saved {saved.name}.")
-        else:
-            messages.success(
-                request,
-                f"Created {saved.name} as a draft. Players see it once you open registration.",
-            )
-        return redirect("teams:manage_seasons")
-    return render(
-        request,
-        "teams/season_form.html",
-        {"form": form, "season": season, "nav_section": "league_setup"},
-    )
-
-
-@login_required
-@require_POST
-def change_season_state(request, pk):
-    _require_league_admin(request.user)
-    target = request.POST.get("state", "")
-    with transaction.atomic():
-        season = get_object_or_404(Season.objects.select_for_update(), pk=pk)
-        try:
-            season.move_to(target)
-        except ValidationError as error:
-            messages.error(request, " ".join(error.messages))
-        else:
-            messages.success(
-                request, f"{season.name} is now {season.get_state_display().lower()}."
-            )
-    return redirect("teams:manage_seasons")

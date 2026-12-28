@@ -468,6 +468,16 @@ class Roster(models.Model):
         return f"{display_name(self.player)} on {self.team} ({self.role})"
 
 
+def on_season_roster():
+    """True for a free agent request whose player is on a team that season."""
+    return models.Exists(
+        Roster.objects.filter(
+            player_id=models.OuterRef("player_id"),
+            team__season_id=models.OuterRef("season_id"),
+        )
+    )
+
+
 class FreeAgentRequest(models.Model):
     """A verified player asking a League Admin for placement in a season."""
 

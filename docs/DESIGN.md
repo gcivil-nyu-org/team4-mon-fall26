@@ -523,6 +523,8 @@ Match pages also show a **Reactions** card directly after the scoreboard for com
 |---|---|
 | Layout, navbar, messages | `templates/base.html` |
 | Tokens and the custom classes (`pn-num`, `pn-row-me`, `pn-logo`, `pn-auth`, `pn-brand-mark`, `pn-nav-name`, `page-meta`, `min-w-0`, `pn-map`, `pn-map-sm`, `pn-sheet-input`, `pn-row-link`, `pn-schedule` and its `pn-sched-*` cells, `pn-row-match`, `--pn-series-2`, `pn-bar-away`, `pn-legend`, `pn-form-chip`, `pn-roles`) | `static/css/playnyu.css` |
+| Player leaders and single-game records tabs, rows and empty states | `matches/templates/matches/_stat_boards.html` |
+| Moderation queue cards for messages, topics, replies and comments | `chat/templates/chat/_moderation_card.html` |
 | Match page sections (prediction, movement, top performers, MVP, comparison, box score, team context, venue, comments) | `matches/templates/matches/detail/` |
 | Shared partials (avatar, team logo, match row, form fields, map assets, season fields) | `templates/components/` |
 | Template filters (`initials`: "P" with no name, never the email, `sport_icon`, `control` with optional extra classes, `display_name`: full name or "PlayNYU player", never the email, `ordinal`: 1st, 2nd, 3rd) | `core/templatetags/ui.py` |

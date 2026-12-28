@@ -1,0 +1,58 @@
+{% load chat_tags ui %}
+<div class="card{% if kind != 'comment' %} mb-4{% endif %}">
+  <div class="card-header">
+    <h3 class="card-title">{{ title }}</h3>
+    <div class="card-actions"><span class="text-secondary small pn-num">{{ rows|length }}</span></div>
+  </div>
+  {% if rows %}
+    <div class="list-group list-group-flush">
+      {% for item in rows %}
+        <div class="list-group-item d-flex{% if kind != 'message' %} flex-wrap{% endif %} align-items-start gap-3">
+          {% include "components/avatar.html" with person=item.author size="sm" %}
+          <div class="flex-fill min-w-0">
+            <div class="fw-medium">{{ item.author|display_name }}</div>
+            {% if kind == "message" %}
+              <div class="small text-secondary">{{ item.conversation|chat_queue_label }} · {{ item.created_at|date:"M j, Y g:i a" }}</div>
+              <div class="mt-1">{{ item.body|linebreaksbr }}</div>
+            {% else %}
+              <div class="small text-secondary text-break">
+                {% if kind == "topic" %}
+                  {{ item.sport_label }} ·
+                {% elif kind == "reply" %}
+                  {{ item.topic.sport_label }} · <a href="{% url 'forums:detail' item.topic.pk %}">{{ item.topic.title }}</a> ·
+                {% else %}
+                  <a href="{% url 'matches:detail' item.match_id %}#comments">{{ item.match }}</a> ·
+                {% endif %}
+                {{ item.created_at|date:"M j, Y g:i a" }}
+              </div>
+              {% if kind == "topic" %}
+                <div class="mt-1 text-break"><a class="fw-medium" href="{% url 'forums:detail' item.pk %}">{{ item.title }}</a></div>
+              {% endif %}
+              <div class="mt-1 text-break">{{ item.body|truncatechars:200 }}</div>
+            {% endif %}
+            <div class="mt-2 small"><span class="fw-medium">Report reason:</span> {{ item.report_reason|default:"No reason provided." }}</div>
+          </div>
+          {% url route item.pk as action_url %}
+          <div class="d-flex gap-2">
+            <form method="post" action="{{ action_url }}">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="dismiss">
+              <button class="btn btn-sm btn-outline-secondary" type="submit">Dismiss</button>
+            </form>
+            <form method="post" action="{{ action_url }}" onsubmit="return confirm('{{ prompt|escapejs }}');">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="{% if kind == 'message' %}hide{% else %}delete{% endif %}">
+              <button class="btn btn-sm btn-outline-danger" type="submit">{% if kind == 'message' %}Hide message{% else %}Delete{% endif %}</button>
+            </form>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty">
+      <div class="empty-icon"><i aria-hidden="true" class="ti ti-shield-check"></i></div>
+      <p class="empty-title">No flagged {% if kind == "comment" %}comments{% else %}{{ title|lower }}{% endif %}</p>
+      <p class="empty-subtitle text-secondary">Reported {{ subject }} will show up here.</p>
+    </div>
+  {% endif %}
+</div>

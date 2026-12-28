@@ -2,6 +2,7 @@
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.core.exceptions import PermissionDenied
 
 CASUAL_PLAYER_ROLE = "Casual Player"
 LEAGUE_ADMIN_ROLE = "League Admin"
@@ -24,3 +25,15 @@ def has_role(user, role_name):
 def users_with_role(role_name):
     """Active users who hold the role, for picking one in a form or a check."""
     return get_user_model().objects.filter(groups__name=role_name, is_active=True)
+
+
+def is_league_admin(user):
+    """Check current membership so a revoked role takes effect immediately."""
+    return bool(getattr(user, "is_superuser", False)) or has_role(
+        user, LEAGUE_ADMIN_ROLE
+    )
+
+
+def require_league_admin(user, message="League Admin access is required."):
+    if not is_league_admin(user):
+        raise PermissionDenied(message)

@@ -1,21 +1,21 @@
 from django.urls import path
 
-from . import follow_views, views
+from . import follow_views, setup_views, views
 
 app_name = "teams"
 
 urlpatterns = [
-    path("league/", views.league_setup, name="league_setup"),
-    path("sports/manage/", views.manage_sports, name="manage_sports"),
-    path("sports/<int:pk>/edit/", views.edit_sport, name="edit_sport"),
+    path("league/", setup_views.league_setup, name="league_setup"),
+    path("sports/manage/", setup_views.manage_sports, name="manage_sports"),
+    path("sports/<int:pk>/edit/", setup_views.edit_sport, name="edit_sport"),
     path(
         "event-types/manage/",
-        views.manage_event_types,
+        setup_views.manage_event_types,
         name="manage_event_types",
     ),
     path(
         "event-types/<int:pk>/scoring/",
-        views.set_scoring_event_type,
+        setup_views.set_scoring_event_type,
         name="set_scoring_event_type",
     ),
     path("", views.team_list, name="list"),
@@ -38,27 +38,31 @@ urlpatterns = [
         views.cancel_free_agent_request,
         name="cancel_free_agent_request",
     ),
-    path("free-agents/manage/", views.manage_free_agents, name="manage_free_agents"),
-    path("seasons/", views.manage_seasons, name="manage_seasons"),
-    path("seasons/new/", views.season_form, name="create_season"),
-    path("seasons/<int:pk>/edit/", views.season_form, name="edit_season"),
     path(
-        "seasons/<int:pk>/state/", views.change_season_state, name="change_season_state"
+        "free-agents/manage/", setup_views.manage_free_agents, name="manage_free_agents"
     ),
-    path("seasons/divisions/", views.manage_divisions, name="manage_divisions"),
+    path("seasons/", setup_views.manage_seasons, name="manage_seasons"),
+    path("seasons/new/", setup_views.season_form, name="create_season"),
+    path("seasons/<int:pk>/edit/", setup_views.season_form, name="edit_season"),
+    path(
+        "seasons/<int:pk>/state/",
+        setup_views.change_season_state,
+        name="change_season_state",
+    ),
+    path("seasons/divisions/", setup_views.manage_divisions, name="manage_divisions"),
     path(
         "seasons/<int:season_pk>/divisions/",
-        views.manage_season_divisions,
+        setup_views.manage_season_divisions,
         name="manage_season_divisions",
     ),
     path(
         "free-agents/manage/<int:season_pk>/",
-        views.manage_season_free_agents,
+        setup_views.manage_season_free_agents,
         name="manage_season_free_agents",
     ),
     path(
         "free-agents/manage/<int:season_pk>/match/",
-        views.match_free_agents,
+        setup_views.match_free_agents,
         name="match_free_agents",
     ),
 ]

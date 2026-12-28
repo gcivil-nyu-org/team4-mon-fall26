@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from django.db import transaction
 from django.utils import timezone
 
-from accounts.roles import LEAGUE_ADMIN_ROLE, has_role
+from accounts.roles import is_league_admin
 
 from . import signals
 from .models import PickupGame, PickupRSVP
@@ -28,7 +28,7 @@ class Lineup:
 
 
 def can_host(user):
-    return user.is_superuser or has_role(user, LEAGUE_ADMIN_ROLE)
+    return is_league_admin(user)
 
 
 def is_open(game, now=None):
