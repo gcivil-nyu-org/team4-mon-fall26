@@ -4,7 +4,7 @@ from accounts.placeholders import find_user_by_email, normalize_email
 from accounts.rate_limits import consume_invite_request
 from core.names import display_name
 
-from .catalog_rules import name_key, validate_catalog_name
+from .catalog_rules import validate_catalog_name
 from .models import (
     Division,
     EventType,
@@ -87,7 +87,14 @@ class EventTypeForm(forms.ModelForm):
         labels = {"name": "Event type name"}
 
 
-SPORT_HELP = "The season sets the sport. Choose one only when the season has none."
+def _season_sport_field():
+    return forms.ModelChoiceField(
+        label="Sport",
+        queryset=Sport.objects.order_by("name"),
+        required=False,
+        empty_label="Choose a sport",
+        help_text="The season sets the sport. Choose one only when the season has none.",
+    )
 
 
 def season_label(season):
@@ -161,13 +168,7 @@ class SeasonFieldsMixin:
 
 
 class TeamCreateForm(SeasonFieldsMixin, forms.ModelForm):
-    sport = forms.ModelChoiceField(
-        queryset=Sport.objects.all().order_by("name"),
-        label="Sport",
-        required=False,
-        empty_label="Choose a sport",
-        help_text=SPORT_HELP,
-    )
+    sport = _season_sport_field()
 
     class Meta:
         model = Team
@@ -177,7 +178,6 @@ class TeamCreateForm(SeasonFieldsMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.user = user
         self.fields["season"].empty_label = "No season"
-        self.fields["division"].required = False
         self.fields["division"].empty_label = "No division"
         self.setup_season_fields(Season.objects.allowing(SeasonAction.CREATE_TEAM))
 
@@ -199,27 +199,11 @@ class DivisionCreateForm(forms.ModelForm):
 
     def __init__(self, *args, season, **kwargs):
         super().__init__(*args, **kwargs)
-        self.season = season
+        # ModelForm runs Division.clean, including its per-season uniqueness check.
         self.instance.season = season
 
     def clean_name(self):
-        name = validate_catalog_name(self.cleaned_data["name"])
-        key = name_key(name)
-        existing = Division.objects.filter(season=self.season, name_key=key)
-        if self.instance.pk:
-            existing = existing.exclude(pk=self.instance.pk)
-        if existing.exists():
-            raise forms.ValidationError(
-                "A division with this name already exists in this season."
-            )
-        return name
-
-    def save(self, commit=True):
-        division = super().save(commit=False)
-        division.season = self.season
-        if commit:
-            division.save()
-        return division
+        return validate_catalog_name(self.cleaned_data["name"])
 
 
 class AddPlayerForm(forms.Form):
@@ -306,13 +290,7 @@ class FreeAgentRequestForm(SeasonFieldsMixin, forms.Form):
         label="Season",
         empty_label="Choose a season",
     )
-    sport = forms.ModelChoiceField(
-        queryset=Sport.objects.all().order_by("name"),
-        label="Sport",
-        required=False,
-        empty_label="Choose a sport",
-        help_text=SPORT_HELP,
-    )
+    sport = _season_sport_field()
 
     division = forms.ModelChoiceField(
         queryset=Division.objects.none(),
@@ -454,9 +432,8 @@ class SeasonForm(forms.ModelForm):
             "auto_state",
         ]
         widgets = {
-            "start_date": forms.DateInput(attrs={"type": "date"}),
-            "registration_closes_on": forms.DateInput(attrs={"type": "date"}),
-            "end_date": forms.DateInput(attrs={"type": "date"}),
+            field: forms.DateInput(attrs={"type": "date"})
+            for field in ("start_date", "registration_closes_on", "end_date")
         }
         labels = {"registration_closes_on": "Registration closes on"}
         help_texts = {

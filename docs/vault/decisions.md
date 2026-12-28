@@ -2,6 +2,12 @@
 
 Architecture decision log. Newest first.
 
+- **2026-12-28 | Share rules across apps without importing other views (#387)**
+  - Keep permission checks in `accounts/roles.py` and reporting actions in `chat/moderation.py`.
+  - Keep object lookups in each view. Chat moderation must only load flagged, visible messages.
+  - Separate League Admin setup views from player pages in `teams/setup_views.py`. Keep route names in `teams/urls.py`.
+  - Run `python manage.py test core.test_league_admin_urls chat.test_moderation forums matches.test_comments` after changing these boundaries.
+
 - **2026-11-16 | Travis builds only PRs and pushes to testing and main**
   - **Reason:** A pushed feature branch gets its build from its PR. This stops duplicate builds.
   - **Tradeoff:** A feature branch with no open PR gets no CI build.

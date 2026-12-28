@@ -10,12 +10,10 @@ from dataclasses import dataclass, field
 from django.db.models import F, Window
 from django.db.models.functions import Rank
 
-from profiles.models import PlayerProfile
-from teams.event_types import scoring_event_type
 from teams.models import EventType
 
+from .leaderboards import leaderboard_event_types, leaderboard_matches, public_players
 from .models import PlayerStat
-from .stats import ordered_event_types, visible_counted_matches
 
 RECORDS_LIMIT = 5
 
@@ -46,21 +44,14 @@ def stat_records(user, sport, season=None, limit=RECORDS_LIMIT):
     1, 1, 3 on the value, so a tie at the cut-off shows every tied row. Equal
     values list the earliest match first: the first to set the record.
     """
-    event_types = list(EventType.objects.filter(sport=sport).order_by("name", "pk"))
+    event_types = leaderboard_event_types(sport)
     if not event_types:
         return []
-    event_types = ordered_event_types(
-        event_types, scoring_event_type(sport, event_types)
-    )
-    matches = visible_counted_matches(user).filter(home_team__sport=sport)
-    if season is not None:
-        matches = matches.filter(season=season)
-    hidden = PlayerProfile.objects.filter(show_on_leaderboards=False).values("user_id")
+    matches = leaderboard_matches(user, sport, season)
     rows = (
         PlayerStat.objects.filter(
-            match__in=matches, event_type__in=event_types, value__gt=0
+            public_players(), match__in=matches, event_type__in=event_types, value__gt=0
         )
-        .exclude(player_id__in=hidden)
         .annotate(
             rank=Window(
                 Rank(), partition_by=F("event_type_id"), order_by=F("value").desc()

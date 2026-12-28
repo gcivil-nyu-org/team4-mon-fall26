@@ -41,13 +41,15 @@ def make_pick(request, pk):
     Pick.objects.update_or_create(
         match=match, user=request.user, defaults={"choice": choice}
     )
-    picked = {
-        Pick.Choice.HOME: match.home_team.name,
-        Pick.Choice.AWAY: match.away_team.name,
-        Pick.Choice.DRAW: "a draw",
-    }[choice]
+    picked = _choice_label(match, choice, draw="a draw")
     messages.success(request, f"Your pick: {picked}.")
     return redirect(back)
+
+
+def _choice_label(match, choice, draw="Draw"):
+    if choice == Pick.Choice.DRAW:
+        return draw
+    return match.home_team.name if choice == Pick.Choice.HOME else match.away_team.name
 
 
 @login_required
@@ -60,20 +62,11 @@ def pickem(request):
             "match_id", "choice"
         )
     )
-    labels = {Pick.Choice.DRAW: "Draw"}
     rows = [
         {
             "match": match,
             "choices": [
-                (
-                    choice,
-                    labels.get(choice)
-                    or (
-                        match.home_team.name
-                        if choice == Pick.Choice.HOME
-                        else match.away_team.name
-                    ),
-                )
+                (choice, _choice_label(match, choice))
                 for choice in allowed_choices(match)
             ],
             "mine": mine.get(match.pk),

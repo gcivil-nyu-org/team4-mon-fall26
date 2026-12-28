@@ -8,9 +8,9 @@ from matches.schedule import seasons_visible_to
 from .models import Roster, Team
 
 
-def visible_team(user, pk):
+def visible_team(user, pk, *, queryset=None):
     """The team if the user may see it, else 404. Draft seasons stay hidden."""
-    team = get_object_or_404(Team, pk=pk)
+    team = get_object_or_404(Team if queryset is None else queryset, pk=pk)
     if (
         team.season_id is not None
         and not seasons_visible_to(user).filter(pk=team.season_id).exists()

@@ -7,14 +7,12 @@ and players who opted out of leaderboards can't be picked.
 from dataclasses import dataclass
 
 from django.contrib.auth import get_user_model
-from django.db.models import Count, Sum
 
-from profiles.models import PlayerProfile
-from teams.event_types import scoring_event_type
 from teams.models import EventType
 
-from .models import MatchAppearance, PlayerStat
-from .stats import _name_key, ordered_event_types, per_game, visible_counted_matches
+from .leaderboards import leaderboard_event_types, leaderboard_matches, public_players
+from .models import MatchAppearance
+from .stats import _name_key, per_game, stat_totals_by
 
 
 @dataclass
@@ -40,50 +38,23 @@ class CompareRow:
         return 0 if a > b else 1
 
 
-def _matches(user, sport, season):
-    matches = visible_counted_matches(user).filter(home_team__sport=sport)
-    if season is not None:
-        matches = matches.filter(season=season)
-    return matches
-
-
 def comparable_players(user, sport, season=None):
     """Players who appeared in the sport's matches and allow leaderboards."""
-    hidden = PlayerProfile.objects.filter(show_on_leaderboards=False).values("user_id")
-    ids = (
-        MatchAppearance.objects.filter(match__in=_matches(user, sport, season))
-        .exclude(player_id__in=hidden)
-        .values("player_id")
+    matches = leaderboard_matches(user, sport, season)
+    ids = MatchAppearance.objects.filter(public_players(), match__in=matches).values(
+        "player_id"
     )
-    players = list(get_user_model().objects.filter(pk__in=ids))
-    players.sort(key=_name_key)
-    return players
+    return sorted(get_user_model().objects.filter(pk__in=ids), key=_name_key)
 
 
 def compare_players(user, sport, players, season=None):
     """(games per player, one CompareRow per event type, scoring stat first)."""
-    matches = _matches(user, sport, season)
+    matches = leaderboard_matches(user, sport, season)
     ids = [player.pk for player in players]
-    games = dict(
-        MatchAppearance.objects.filter(match__in=matches, player_id__in=ids)
-        .values_list("player_id")
-        .annotate(n=Count("match", distinct=True))
-    )
-    sums = {
-        (player_id, event_type_id): total
-        for player_id, event_type_id, total in PlayerStat.objects.filter(
-            match__in=matches, player_id__in=ids
-        )
-        .values_list("player_id", "event_type_id")
-        .annotate(total=Sum("value"))
-    }
-    event_types = list(EventType.objects.filter(sport=sport).order_by("name", "pk"))
-    event_types = ordered_event_types(
-        event_types, scoring_event_type(sport, event_types)
-    )
+    games, sums = stat_totals_by("player_id", match__in=matches, player_id__in=ids)
     game_counts = [games.get(pk, 0) for pk in ids]
     rows = []
-    for event_type in event_types:
+    for event_type in leaderboard_event_types(sport):
         totals = [sums.get((pk, event_type.pk), 0) for pk in ids]
         rows.append(
             CompareRow(

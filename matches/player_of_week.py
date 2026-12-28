@@ -18,12 +18,10 @@ from zoneinfo import ZoneInfo
 from django.db.models import Count, F, Sum
 from django.utils import timezone
 
-from profiles.models import PlayerProfile
-
+from .leaderboards import public_players
 from .models import MatchAppearance, PlayerStat
-from .schedule import scoring_event_types, seasons_visible_to
-from .standings import counted_matches
-from .stats import _name_key
+from .schedule import scoring_event_types
+from .stats import _name_key, visible_counted_matches
 
 NEW_YORK = ZoneInfo("America/New_York")
 WEEK = datetime.timedelta(days=7)
@@ -91,7 +89,7 @@ def sport_spread(matches, scoring):
 def player_of_the_week(user, now=None):
     """The PlayerOfWeek for the last full week, or None. Five queries."""
     start, end = last_full_week(now)
-    visible = counted_matches().filter(season__in=seasons_visible_to(user))
+    visible = visible_counted_matches(user)
     week = visible.filter(starts_at__gte=start, starts_at__lt=end)
     # A subquery, so the week's sports cost no query of their own.
     scoring = scoring_event_types(week.values("home_team__sport_id"))
@@ -100,22 +98,18 @@ def player_of_the_week(user, now=None):
     spread = sport_spread(
         visible.filter(starts_at__lt=end, home_team__sport_id__in=scoring), scoring
     )
-    hidden = PlayerProfile.objects.filter(show_on_leaderboards=False).values("user_id")
     best, best_key = None, None
-    for stat in (
-        PlayerStat.objects.filter(
-            match__in=week,
-            event_type_id__in=[event_type.pk for event_type in scoring.values()],
-            value__gt=0,
-        )
-        .exclude(player_id__in=hidden)
-        .select_related(
-            "player",
-            "team__sport",
-            "event_type",
-            "match__home_team",
-            "match__away_team",
-        )
+    for stat in PlayerStat.objects.filter(
+        public_players(),
+        match__in=week,
+        event_type_id__in=[event_type.pk for event_type in scoring.values()],
+        value__gt=0,
+    ).select_related(
+        "player",
+        "team__sport",
+        "event_type",
+        "match__home_team",
+        "match__away_team",
     ):
         sport = stat.event_type.sport_id
         if sport not in spread or scoring[sport].pk != stat.event_type_id:

@@ -2,7 +2,7 @@
 
 from django.db.models import Avg, Count
 
-from accounts.roles import LEAGUE_ADMIN_ROLE, has_role
+from accounts.roles import is_league_admin
 
 from .models import SportsmanshipRating
 
@@ -17,7 +17,7 @@ def can_rate(user, match, is_admin=None):
     if match.scorekeeper_id is not None and match.scorekeeper_id == user.pk:
         return True
     if is_admin is None:
-        is_admin = user.is_superuser or has_role(user, LEAGUE_ADMIN_ROLE)
+        is_admin = is_league_admin(user)
     return bool(is_admin)
 
 

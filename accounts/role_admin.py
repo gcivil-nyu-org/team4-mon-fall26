@@ -17,7 +17,7 @@ from audit.models import AuditLog
 from core.names import display_name
 from matches.models import Match
 
-from .roles import LEAGUE_ADMIN_ROLE, SCOREKEEPER_ROLE, has_role
+from .roles import LEAGUE_ADMIN_ROLE, SCOREKEEPER_ROLE, is_league_admin
 
 MANAGED_ROLES = {"scorekeeper": SCOREKEEPER_ROLE, "league_admin": LEAGUE_ADMIN_ROLE}
 
@@ -35,10 +35,7 @@ class RoleChangeRefused(Exception):
 
 
 def can_manage_roles(user):
-    # has_role runs a fresh query, so a role removed a moment ago counts.
-    return bool(
-        getattr(user, "is_superuser", False) or has_role(user, LEAGUE_ADMIN_ROLE)
-    )
+    return is_league_admin(user)
 
 
 def listable_users():

@@ -9,16 +9,22 @@ players, matches or event types.
 from dataclasses import dataclass, field
 
 from django.contrib.auth import get_user_model
-from django.db.models import Count, Max, Sum
+from django.db.models import Max, Q
 
 from profiles.models import PlayerProfile
 from teams.event_types import scoring_event_type
 from teams.models import EventType, Sport, Team
 
-from .models import MatchAppearance, PlayerStat
+from .models import MatchAppearance
 from .schedule import seasons_visible_to
-from .standings import counted_matches
-from .stats import _name_key, ordered_event_types, per_game, visible_counted_matches
+from .standings import counted_matches, ranked
+from .stats import (
+    _name_key,
+    ordered_event_types,
+    per_game,
+    stat_totals_by,
+    visible_counted_matches,
+)
 
 LEADERBOARD_LIMIT = 25
 # Fewer games than this and one big game would top the per-game column.
@@ -56,107 +62,71 @@ def leaderboard_seasons(user, sport):
     )
 
 
-def _ranked(entries):
-    """Competition ranks on (total, per-game or 0): 1, 1, 3.
-
-    Name is a sort key only and does not split a rank. entries are sorted already.
-    """
-    ranks, previous, rank = [], None, 0
-    for position, entry in enumerate(entries, start=1):
-        key = (entry["total"], entry["per_game"] or 0)
-        if key != previous:
-            rank, previous = position, key
-        ranks.append(rank)
-    return ranks
+def leaderboard_event_types(sport):
+    types = list(EventType.objects.filter(sport=sport).order_by("name", "pk"))
+    return ordered_event_types(types, scoring_event_type(sport, types))
 
 
-def player_leaderboards(user, sport, season=None, limit=LEADERBOARD_LIMIT):
-    """One StatBoard per event type of the sport, scoring stat first.
-
-    season=None covers every visible season of the sport. Each board lists at
-    most `limit` players with a total above 0, highest total first, then the
-    higher per-game average, then by name.
-    """
-    event_types = list(EventType.objects.filter(sport=sport).order_by("name", "pk"))
-    if not event_types:
-        return []
-    event_types = ordered_event_types(
-        event_types, scoring_event_type(sport, event_types)
-    )
+def leaderboard_matches(user, sport, season):
     matches = visible_counted_matches(user).filter(home_team__sport=sport)
-    if season is not None:
-        matches = matches.filter(season=season)
-    hidden = PlayerProfile.objects.filter(show_on_leaderboards=False).values("user_id")
-    totals = {}
-    for player_id, event_type_id, total in (
-        PlayerStat.objects.filter(match__in=matches)
-        .exclude(player_id__in=hidden)
-        .values_list("player_id", "event_type_id")
-        .annotate(total=Sum("value"))
-    ):
-        if total:
-            totals.setdefault(event_type_id, []).append((player_id, total))
-    appearances = MatchAppearance.objects.filter(match__in=matches).exclude(
-        player_id__in=hidden
-    )
-    games = dict(
-        appearances.values_list("player_id").annotate(n=Count("match", distinct=True))
-    )
+    return matches.filter(season=season) if season is not None else matches
 
-    # Rank first, then load only the players and teams the boards show.
-    boards = []
-    for event_type in event_types:
-        entries = [
-            {
-                "player_id": player_id,
-                "total": total,
-                "games": games.get(player_id, 0),
-                "per_game": (
-                    per_game(total, games.get(player_id, 0))
-                    if games.get(player_id, 0) >= MIN_GAMES_FOR_PER_GAME
-                    else None
-                ),
-            }
-            for player_id, total in totals.get(event_type.pk, [])
-        ]
-        boards.append((event_type, entries))
-    shown_ids = {e["player_id"] for _, entries in boards for e in entries}
-    players = get_user_model().objects.in_bulk(shown_ids)
-    latest_team = {}
+
+def public_players():
+    """Only explicit opt-outs are hidden. Players without profiles are visible."""
+    hidden = PlayerProfile.objects.filter(show_on_leaderboards=False).values("user_id")
+    return ~Q(player_id__in=hidden)
+
+
+def _latest_teams(appearances):
+    latest = {}
     for player_id, team_id, _ in (
-        appearances.filter(player_id__in=shown_ids)
-        .values_list("player_id", "team_id")
+        appearances.values_list("player_id", "team_id")
         .annotate(last=Max("match__starts_at"))
         .order_by("player_id", "last", "team_id")
     ):
-        latest_team[player_id] = team_id  # The latest one wins.
+        latest[player_id] = team_id
     teams = Team.objects.select_related("sport", "division").in_bulk(
-        set(latest_team.values())
+        set(latest.values())
     )
+    return {player: teams.get(team) for player, team in latest.items()}
 
-    result = []
-    for event_type, entries in boards:
-        entries = [e for e in entries if e["player_id"] in players]
-        entries.sort(key=lambda e: _name_key(players[e["player_id"]]))
-        entries.sort(key=lambda e: (-e["total"], -(e["per_game"] or 0)))
-        entries = entries[:limit]
-        result.append(
-            StatBoard(
-                event_type=event_type,
-                rows=[
-                    LeaderRow(
-                        rank=rank,
-                        player=players[e["player_id"]],
-                        team=teams.get(latest_team.get(e["player_id"])),
-                        games=e["games"],
-                        total=e["total"],
-                        per_game=e["per_game"],
-                    )
-                    for rank, e in zip(_ranked(entries), entries)
-                ],
+
+def player_leaderboards(user, sport, season=None, limit=LEADERBOARD_LIMIT):
+    """Rank by total, per-game average and name for each stat, scoring stat first."""
+    event_types = leaderboard_event_types(sport)
+    if not event_types:
+        return []
+    matches = leaderboard_matches(user, sport, season)
+    eligible = public_players() & Q(match__in=matches)
+    games, totals = stat_totals_by("player_id", eligible)
+    boards = {event.pk: StatBoard(event) for event in event_types}
+    ids = {pk for (pk, event), total in totals.items() if total and event in boards}
+    players = get_user_model().objects.in_bulk(ids)
+    teams = _latest_teams(MatchAppearance.objects.filter(eligible, player_id__in=ids))
+    for (pk, event), total in totals.items():
+        if not total or event not in boards or pk not in players:
+            continue
+        count = games.get(pk, 0)
+        boards[event].rows.append(
+            LeaderRow(
+                rank=0,
+                player=players[pk],
+                team=teams.get(pk),
+                games=count,
+                total=total,
+                per_game=(
+                    per_game(total, count) if count >= MIN_GAMES_FOR_PER_GAME else None
+                ),
             )
         )
-    return result
+    for board in boards.values():
+        board.rows = ranked(
+            board.rows,
+            score=lambda row: (row.total, row.per_game or 0),
+            name=lambda row: _name_key(row.player),
+        )[:limit]
+    return list(boards.values())
 
 
 def default_sport(user, sports):

@@ -9,6 +9,7 @@ Shared memory for coding agents and teammates. Read this note first.
 ## Active Playbooks
 - [[playbooks/deploy]]
 - [[playbooks/migrations]]
+- [[playbooks/local-and-seed]]
 
 ## Folders
 - `sessions/` — One log per non-trivial task: `YYYY-MM-DD-<topic>.md`

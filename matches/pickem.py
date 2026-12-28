@@ -19,7 +19,7 @@ from profiles.models import PlayerProfile
 
 from .models import Match, Pick, _live_season_states
 from .schedule import seasons_visible_to
-from .standings import counted_matches
+from .standings import counted_matches, ranked
 from .stats import _name_key
 
 PICK_WINDOW = datetime.timedelta(days=7)
@@ -101,14 +101,9 @@ def leaderboard(season, viewer):
             show_on_leaderboards=False, user_id__in=records
         ).values_list("user_id", flat=True)
     )
-    rows = sorted(
+    rows = ranked(
         (record for pk, record in records.items() if pk not in hidden),
-        key=lambda r: (-r.correct, -r.correct / r.settled, *_name_key(r.user)),
+        score=lambda r: (r.correct, r.correct / r.settled),
+        name=lambda r: _name_key(r.user),
     )
-    previous, rank = None, 0
-    for position, record in enumerate(rows, start=1):
-        key = (record.correct, record.correct / record.settled)
-        if key != previous:
-            rank, previous = position, key
-        record.rank = rank
     return rows[:LEADERBOARD_LIMIT], mine

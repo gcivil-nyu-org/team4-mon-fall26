@@ -139,60 +139,38 @@ def consume_verification_email_request(email, request):
     return _combined_decision(decisions)
 
 
+def _login_buckets(email, request):
+    yield _bucket_key(
+        "login-ip", _client_ip(request)
+    ), settings.LOGIN_RATE_LIMIT_IP_ATTEMPTS
+    if email:
+        yield _bucket_key(
+            "login-email", email
+        ), settings.LOGIN_RATE_LIMIT_EMAIL_ATTEMPTS
+
+
 def login_rate_limit_status(email, request):
     """Check whether another login attempt is allowed without consuming a slot."""
     now = timezone.now()
-    window = settings.LOGIN_RATE_LIMIT_WINDOW_SECONDS
-    decisions = [
-        _status(
-            _bucket_key("login-ip", _client_ip(request)),
-            settings.LOGIN_RATE_LIMIT_IP_ATTEMPTS,
-            window,
-            now,
-        )
-    ]
-    if email:
-        decisions.append(
-            _status(
-                _bucket_key("login-email", email),
-                settings.LOGIN_RATE_LIMIT_EMAIL_ATTEMPTS,
-                window,
-                now,
-            )
-        )
-    return _combined_decision(decisions)
+    return _combined_decision(
+        _status(key, limit, settings.LOGIN_RATE_LIMIT_WINDOW_SECONDS, now)
+        for key, limit in _login_buckets(email, request)
+    )
 
 
 def record_login_failure(email, request):
     """Count a failed login by IP and, when supplied, by normalized email."""
     now = timezone.now()
     _prune_stale_buckets(now)
-    window = settings.LOGIN_RATE_LIMIT_WINDOW_SECONDS
-    decisions = [
-        _consume(
-            _bucket_key("login-ip", _client_ip(request)),
-            settings.LOGIN_RATE_LIMIT_IP_ATTEMPTS,
-            window,
-            now,
-        )
-    ]
-    if email:
-        decisions.append(
-            _consume(
-                _bucket_key("login-email", email),
-                settings.LOGIN_RATE_LIMIT_EMAIL_ATTEMPTS,
-                window,
-                now,
-            )
-        )
-    return _combined_decision(decisions)
+    return _combined_decision(
+        _consume(key, limit, settings.LOGIN_RATE_LIMIT_WINDOW_SECONDS, now)
+        for key, limit in _login_buckets(email, request)
+    )
 
 
 def clear_login_failures(email, request):
     """Reset the address and source-IP counters after a successful login."""
-    keys = [_bucket_key("login-ip", _client_ip(request))]
-    if email:
-        keys.append(_bucket_key("login-email", email))
+    keys = [key for key, _ in _login_buckets(email, request)]
     RateLimitBucket.objects.filter(pk__in=keys).delete()
 
 

@@ -21,6 +21,19 @@ def counted_matches():
     )
 
 
+def ranked(rows, *, score, name):
+    """Highest score first. Names order ties without splitting ranks (1, 1, 3)."""
+    ordered = sorted(rows, key=name)
+    ordered.sort(key=score, reverse=True)
+    rank, previous = 0, None
+    for position, row in enumerate(ordered, start=1):
+        value = score(row)
+        if value != previous:
+            rank, previous = position, value
+        row.rank = rank
+    return ordered
+
+
 def rank_rows(teams, scores):
     """One row per team from (home id, away id, home score, away score) tuples.
 

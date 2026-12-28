@@ -123,7 +123,7 @@ OPEN_URLS = {
     "sportsmanship:rate",
 }
 
-GATES = ("_require_league_admin(", "can_manage_roles(")
+GATES = ("require_league_admin(", "can_manage_roles(")
 
 
 def named_views():

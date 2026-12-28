@@ -21,7 +21,6 @@ from .forms import (
 from .models import PendingAccount
 from .placeholders import (
     awaits_verification,
-    find_user_by_email,
     is_placeholder,
     placeholder_for,
 )
@@ -48,55 +47,37 @@ def signup(request):
         field in request.POST
         for field in ("first_name", "last_name", "password1", "password2")
     )
-    if details_post:
-        form = SignUpForm(request.POST)
-        if not form.is_valid():
-            return render(request, "accounts/signup.html", {"form": form})
-        decision = consume_verification_email_request(
-            form.cleaned_data["email"], request
-        )
-        if not decision.allowed:
-            form.add_error(
-                None,
-                "Too many confirmation requests. Please wait before trying again.",
-            )
-            response = render(request, "accounts/signup.html", {"form": form})
-            response.status_code = 429
-            response["Retry-After"] = str(decision.retry_after)
-            return response
+    form = (
+        SignUpForm(request.POST)
+        if details_post
+        else SignUpEmailForm(request.POST or None)
+    )
+    if request.method != "POST" or not form.is_valid():
+        return render(request, "accounts/signup.html", {"form": form})
 
+    email = form.cleaned_data["email"]
+    decision = consume_verification_email_request(email, request)
+    if not decision.allowed:
+        form.add_error(
+            None, "Too many confirmation requests. Please wait before trying again."
+        )
+        response = render(request, "accounts/signup.html", {"form": form}, status=429)
+        response["Retry-After"] = str(decision.retry_after)
+        return response
+
+    if details_post:
         user = form.save()
         if form.created:
             request.session[SIGNED_UP_USER] = user.pk
+        email = user.email
         send_verification_email(request, user)
-        request.session["verification_email"] = user.email
-        request.session["verification_rate_limited"] = False
-        return redirect("accounts:check_email")
-
-    form = SignUpEmailForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        email = form.cleaned_data["email"]
-        decision = consume_verification_email_request(email, request)
-        if not decision.allowed:
-            form.add_error(
-                None,
-                "Too many confirmation requests. Please wait before trying again.",
-            )
-            response = render(request, "accounts/signup.html", {"form": form})
-            response.status_code = 429
-            response["Retry-After"] = str(decision.retry_after)
-            return response
-
-        user = find_user_by_email(email)
-        if user is None:
-            user, _created = placeholder_for(email)
-        if user is not None and awaits_verification(user):
+    else:
+        user, _ = placeholder_for(email)
+        if awaits_verification(user):
             send_verification_email(request, user)
-        request.session["verification_email"] = email
-        request.session["verification_rate_limited"] = False
-        return redirect("accounts:check_email")
-
-    return render(request, "accounts/signup.html", {"form": form})
+    request.session["verification_email"] = email
+    request.session["verification_rate_limited"] = False
+    return redirect("accounts:check_email")
 
 
 def check_email(request):

@@ -1,5 +1,25 @@
 {% extends "base.html" %}
 {% block title %}My matches · PlayNYU{% endblock %}
+{% partialdef match_group %}
+  <div class="card mb-4">
+    <div class="card-header">
+      <h3 class="card-title">{{ title }}</h3>
+      <div class="card-actions"><span class="text-secondary small pn-num">{{ matches|length }}</span></div>
+    </div>
+    {% if matches %}
+      <div class="list-group list-group-flush">
+        {% for match in matches %}{% include "matches/_my_match_row.html" %}{% endfor %}
+      </div>
+    {% else %}
+      <div class="empty py-4">
+        <div class="empty-icon"><i aria-hidden="true" class="ti ti-{{ icon }}"></i></div>
+        <p class="empty-title">{{ empty_title }}</p>
+        <p class="empty-subtitle text-secondary">{{ empty_text }}</p>
+      </div>
+    {% endif %}
+  </div>
+{% endpartialdef %}
+
 {% block content %}
   <div class="page-header mb-4">
     <div class="subheader">Scorekeeper</div>
@@ -7,59 +27,15 @@
     <div class="page-meta">Matches a League Admin has assigned to you. Times are New York time.</div>
   </div>
 
-  <div class="card mb-4">
-    <div class="card-header">
-      <h3 class="card-title">Needs a score</h3>
-      <div class="card-actions"><span class="text-secondary small pn-num">{{ groups.needs_score|length }}</span></div>
-    </div>
-    {% if groups.needs_score %}
-      <div class="list-group list-group-flush">
-        {% for match in groups.needs_score %}{% include "matches/_my_match_row.html" with primary=forloop.first %}{% endfor %}
-      </div>
-    {% else %}
-      <div class="empty py-4">
-        <div class="empty-icon"><i aria-hidden="true" class="ti ti-circle-check"></i></div>
-        <p class="empty-title">All scores are in</p>
-        <p class="empty-subtitle text-secondary">A match shows up here when it starts. Submit its score after the final whistle.</p>
-      </div>
-    {% endif %}
-  </div>
-
-  <div class="card mb-4">
-    <div class="card-header">
-      <h3 class="card-title">Upcoming</h3>
-      <div class="card-actions"><span class="text-secondary small pn-num">{{ groups.upcoming|length }}</span></div>
-    </div>
-    {% if groups.upcoming %}
-      <div class="list-group list-group-flush">
-        {% for match in groups.upcoming %}{% include "matches/_my_match_row.html" %}{% endfor %}
-      </div>
-    {% else %}
-      <div class="empty py-4">
-        <div class="empty-icon"><i aria-hidden="true" class="ti ti-calendar-event"></i></div>
-        <p class="empty-title">No upcoming matches</p>
-        <p class="empty-subtitle text-secondary">A League Admin assigns you to matches. New ones appear here.</p>
-      </div>
-    {% endif %}
-  </div>
-
-  <div class="card mb-4">
-    <div class="card-header">
-      <h3 class="card-title">Scored</h3>
-      <div class="card-actions"><span class="text-secondary small pn-num">{{ groups.scored|length }}</span></div>
-    </div>
-    {% if groups.scored %}
-      <div class="list-group list-group-flush">
-        {% for match in groups.scored %}{% include "matches/_my_match_row.html" %}{% endfor %}
-      </div>
-    {% else %}
-      <div class="empty py-4">
-        <div class="empty-icon"><i aria-hidden="true" class="ti ti-clipboard-list"></i></div>
-        <p class="empty-title">No scores yet</p>
-        <p class="empty-subtitle text-secondary">Matches you score are listed here.</p>
-      </div>
-    {% endif %}
-  </div>
+  {% with matches=groups.needs_score needs_score=True title="Needs a score" icon="circle-check" empty_title="All scores are in" empty_text="A match shows up here when it starts. Submit its score after the final whistle." %}
+    {% partial match_group %}
+  {% endwith %}
+  {% with matches=groups.upcoming title="Upcoming" icon="calendar-event" empty_title="No upcoming matches" empty_text="A League Admin assigns you to matches. New ones appear here." %}
+    {% partial match_group %}
+  {% endwith %}
+  {% with matches=groups.scored title="Scored" icon="clipboard-list" empty_title="No scores yet" empty_text="Matches you score are listed here." %}
+    {% partial match_group %}
+  {% endwith %}
 
   {% if groups.unscored %}
     <div class="card">

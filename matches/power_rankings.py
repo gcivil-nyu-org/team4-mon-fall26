@@ -11,11 +11,9 @@ on the fly: two queries, whatever the number of teams or matches.
 
 from dataclasses import dataclass
 
-from django.db.models import Q
-
 from teams.models import Team
 
-from .standings import counted_matches
+from .standings import counted_matches, ranked
 
 START_RATING = 1500
 K_FACTOR = 32
@@ -79,19 +77,15 @@ def power_rankings(season):
     }
     results = (
         counted_matches()
-        .filter(season=season)
-        .filter(Q(home_team__season=season) & Q(away_team__season=season))
+        .filter(season=season, home_team__season=season, away_team__season=season)
         .order_by("starts_at", "pk")
         .values_list("home_team_id", "away_team_id", "home_score", "away_score")
     )
     for home_id, away_id, home_score, away_score in results:
         apply_result(ratings[home_id], ratings[away_id], home_score, away_score)
 
-    rows = sorted(ratings.values(), key=lambda row: row.team.name.lower())
-    rows.sort(key=lambda row: -row.display_rating)
-    previous, rank = None, 0
-    for position, row in enumerate(rows, start=1):
-        if row.display_rating != previous:
-            rank, previous = position, row.display_rating
-        row.rank = rank
-    return rows
+    return ranked(
+        ratings.values(),
+        score=lambda row: row.display_rating,
+        name=lambda row: row.team.name.lower(),
+    )

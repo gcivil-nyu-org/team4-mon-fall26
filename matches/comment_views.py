@@ -11,7 +11,9 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
-from forums.views import _delete_post, _moderate, _report_form, _require_league_admin
+from accounts.roles import require_league_admin
+from chat.moderation import delete_post, moderate, report_form
+
 from .models import MatchComment
 from .schedule import seasons_visible_to
 
@@ -35,15 +37,15 @@ def _comments_url(match_pk):
 @require_http_methods(["GET", "POST"])
 def comment_report(request, pk, comment_pk):
     comment = _comment(request.user, pk, comment_pk)
-    return _report_form(request, comment, "Comment", _comments_url(pk))
+    return report_form(request, comment, "Comment", _comments_url(pk))
 
 
 @login_required
 @require_POST
 def comment_delete(request, pk, comment_pk):
-    _require_league_admin(request.user)
+    require_league_admin(request.user, "Only League Admins can moderate forum posts.")
     comment = _comment(request.user, pk, comment_pk)
-    _delete_post(request, comment)
+    delete_post(request, comment)
     messages.success(request, "Comment deleted.")
     return redirect(_comments_url(pk))
 
@@ -51,5 +53,5 @@ def comment_delete(request, pk, comment_pk):
 @login_required
 @require_POST
 def comment_moderate(request, comment_pk):
-    _require_league_admin(request.user)
-    return _moderate(request, get_object_or_404(MatchComment, pk=comment_pk), "Comment")
+    require_league_admin(request.user, "Only League Admins can moderate forum posts.")
+    return moderate(request, get_object_or_404(MatchComment, pk=comment_pk), "Comment")

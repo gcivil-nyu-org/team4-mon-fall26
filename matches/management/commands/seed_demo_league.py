@@ -27,12 +27,12 @@ from django.utils import timezone
 
 from accounts.management.commands.seed_demo_users import DEMO_USERS
 from audit import signals as audit_signals
-from facilities.models import Facility
+from matches.management.seeding import active_facilities, seed_match
 from matches.models import Match
 from notifications import signals as notification_signals
 from teams.models import Roster, Season, Team
 from teams.season_rules import SeasonAction
-from teams.semesters import current_semester, parse_date
+from teams.semesters import add_today_argument, current_semester
 
 # (team name, division name, member emails). The first member is the captain.
 # A player can be on one team per season, so no email appears twice.
@@ -107,11 +107,7 @@ class Command(BaseCommand):
             action="store_true",
             help="Run even when SEED_DEMO_LEAGUE is not set.",
         )
-        parser.add_argument(
-            "--today",
-            type=parse_date,
-            help="Use this date (YYYY-MM-DD) as today. For tests and local checks.",
-        )
+        add_today_argument(parser)
 
     def handle(self, *args, **options):
         if not (options["force"] or os.environ.get("SEED_DEMO_LEAGUE")):
@@ -192,9 +188,7 @@ class Command(BaseCommand):
         """Create the missing round-robin matches. Return how many."""
         if not season.allows(SeasonAction.SCHEDULE_MATCH):
             return 0
-        facilities = list(
-            Facility.objects.filter(is_active=True, sports=season.sport)
-        ) or list(Facility.objects.filter(is_active=True))
+        facilities = active_facilities(season.sport)
         if not facilities:
             self.stdout.write(f"{season.name}: no facility, so no matches.")
             return 0
@@ -207,31 +201,20 @@ class Command(BaseCommand):
                 season=season, home_team=home, away_team=away
             ).exists():
                 continue
-            starts_at, ends_at = match_window(today, index, played)
-            match = Match(
-                season=season,
-                home_team=home,
-                away_team=away,
-                facility=self.free_facility(facilities, index, starts_at, ends_at),
-                starts_at=starts_at,
-                ends_at=ends_at,
+            # Shift by season so the seasons don't all have the same table.
+            score = (
+                SCORES[(index + season_number) % len(SCORES)]
+                if index < played
+                else None
             )
-            if index < played:
-                # Shift by season so the seasons don't all have the same table.
-                match.home_score, match.away_score = SCORES[
-                    (index + season_number) % len(SCORES)
-                ]
-            match.validate_schedulable()
-            match.full_clean()
-            match.save()
+            seed_match(
+                season,
+                home,
+                away,
+                facilities,
+                index,
+                match_window(today, index, played),
+                score,
+            )
             created += 1
         return created
-
-    def free_facility(self, facilities, index, starts_at, ends_at):
-        """A facility with no other match in this window, if there is one."""
-        start = index % len(facilities)
-        rotated = facilities[start:] + facilities[:start]
-        for facility in rotated:
-            if not Match.objects.overlapping(facility, starts_at, ends_at).exists():
-                return facility
-        return rotated[0]

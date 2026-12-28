@@ -2,8 +2,8 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 
+from accounts.roles import require_league_admin
 from matches.schedule import facility_schedule
-from teams.views import _require_league_admin
 
 from .forms import NYUFacilityForm
 from .maps import map_marker
@@ -43,7 +43,7 @@ def facility_detail(request, pk):
 @login_required
 def manage_facilities(request):
     """League Admin list of every facility, with the editable NYU ones first."""
-    _require_league_admin(request.user)
+    require_league_admin(request.user)
     return render(
         request,
         "facilities/manage_facilities.html",
@@ -57,7 +57,7 @@ def manage_facilities(request):
 @login_required
 def facility_form(request, pk=None):
     """Add an NYU facility, or edit one. City facilities aren't editable here."""
-    _require_league_admin(request.user)
+    require_league_admin(request.user)
     facility = (
         get_object_or_404(Facility, pk=pk, source=Facility.Source.NYU) if pk else None
     )
