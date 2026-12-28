@@ -1,5 +1,4 @@
 from django import forms
-from django.contrib.auth import get_user_model
 
 from .inbox import reachable_users
 from .models import Message
@@ -41,26 +40,33 @@ class NewConversationForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
-        data = self.data
-        raw_values = data.getlist("to") if hasattr(data, "getlist") else []
-        pks = []
-        seen = set()
-        for raw in raw_values:
-            try:
-                pk = int(raw)
-            except (TypeError, ValueError):
-                raise forms.ValidationError("You can't message this person.")
-            if pk == self.user.pk or pk in seen:
-                continue
-            seen.add(pk)
-            pks.append(pk)
-        reachable = set(reachable_users(self.user).values_list("pk", flat=True))
-        if any(pk not in reachable for pk in pks):
+        people, invalid = selected_people(self.user, self.data, ignore_self=True)
+        if invalid:
             raise forms.ValidationError("You can't message this person.")
-        if not pks or len(pks) > 15:
+        if not 1 <= len(people) <= 15:
             raise forms.ValidationError("Choose between 1 and 15 people.")
-        User = get_user_model()
-        users = list(User.objects.filter(pk__in=pks))
-        by_pk = {user.pk: user for user in users}
-        cleaned["people"] = [by_pk[pk] for pk in pks]
+        cleaned["people"] = people
         return cleaned
+
+
+def selected_people(user, data, *, ignore_self=False):
+    """Keep reachable picks in selection order, even when other picks are invalid."""
+    ids = {}
+    invalid = False
+    values = data.getlist("to") if hasattr(data, "getlist") else ()
+    for raw in values:
+        try:
+            pk = int(raw)
+        except (TypeError, ValueError):
+            invalid = True
+            continue
+        if ignore_self and pk == user.pk:
+            continue
+        # Out-of-range integers cannot be bound as database IDs.
+        if not -(2**63) <= pk < 2**63:
+            invalid = True
+            continue
+        ids[pk] = None
+    people = reachable_users(user).in_bulk(list(ids))
+    chosen = [people[pk] for pk in ids if pk in people]
+    return chosen, invalid or len(chosen) != len(ids)

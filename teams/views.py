@@ -4,10 +4,11 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Exists, F, OuterRef, Q
-from django.http import Http404, QueryDict
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.dateformat import format as date_format
+from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from accounts.placeholders import placeholder_for, send_invite_email_safely
@@ -24,6 +25,7 @@ from matches.stats import team_player_stats, team_stat_totals
 from notifications.signals import captain_changed
 
 from .default_seasons import created_seasons_message, ensure_default_seasons
+from .follows import visible_team
 from .forms import (
     AddPlayerForm,
     CaptainHandoffForm,
@@ -74,11 +76,33 @@ def team_list(request):
 TEAMS_PER_PAGE = 20
 
 
-def _clean_filter_id(value):
-    """An int primary key from the query string, or None when it is missing."""
-    if value and value.isdecimal():
+def _clean_filter_id(value, choices):
+    """Ignore invalid IDs and stale choices from bookmarked filters."""
+    if value and value.isdecimal() and choices.filter(pk=value).exists():
         return int(value)
     return None
+
+
+def _directory_filters(params, seasons):
+    sport_id = _clean_filter_id(params.get("sport"), Sport.objects)
+    if sport_id is not None:
+        # A season with no sport takes teams of any sport.
+        seasons = seasons.filter(Q(sport_id=sport_id) | Q(sport__isnull=True))
+    season_id = _clean_filter_id(params.get("season"), seasons)
+    divisions = (
+        Division.objects.filter(season_id=season_id).order_by("name")
+        if season_id is not None
+        else Division.objects.none()
+    )
+    selected = {
+        "sport": sport_id,
+        "season": season_id,
+        "division": _clean_filter_id(params.get("division"), divisions),
+        # PostgreSQL rejects NUL in text (#295).
+        "q": params.get("q", "").replace("\x00", "").strip(),
+        "following": params.get("following") == "1",
+    }
+    return selected, seasons, divisions
 
 
 @login_required
@@ -98,40 +122,18 @@ def team_directory(request):
         .order_by("name")
     )
     seasons = visible_seasons.order_by(F("start_date").desc(nulls_last=True), "name")
-    sport_id = _clean_filter_id(request.GET.get("sport"))
-    season_id = _clean_filter_id(request.GET.get("season"))
-    if sport_id is not None and not Sport.objects.filter(pk=sport_id).exists():
-        sport_id = None
-    if season_id is not None and not visible_seasons.filter(pk=season_id).exists():
-        season_id = None
-    if sport_id is not None:
-        teams = teams.filter(sport_id=sport_id)
-        # A season with no sport takes teams of any sport.
-        seasons = seasons.filter(Q(sport_id=sport_id) | Q(sport__isnull=True))
-        if season_id is not None and not seasons.filter(pk=season_id).exists():
-            season_id = None
-    if season_id is not None:
-        teams = teams.filter(season_id=season_id)
-    division_id = _clean_filter_id(request.GET.get("division"))
-    if (
-        division_id is None
-        or season_id is None
-        or not Division.objects.filter(pk=division_id, season_id=season_id).exists()
-    ):
-        division_id = None
-    if division_id is not None:
-        teams = teams.filter(division_id=division_id)
-    divisions = (
-        Division.objects.filter(season_id=season_id).order_by("name")
-        if season_id is not None
-        else []
-    )
-    # PostgreSQL rejects NUL in text, so drop it instead of a 500 (#295).
-    query = (request.GET.get("q") or "").replace("\x00", "").strip()
-    if query:
-        teams = teams.filter(name__icontains=query)
-    following = request.GET.get("following") == "1"
-    if following:
+    selected, seasons, divisions = _directory_filters(request.GET, seasons)
+    params = {
+        key: selected[key]
+        for key in ("sport", "season", "division")
+        if selected[key] is not None
+    }
+    teams = teams.filter(**params)
+    if selected["q"]:
+        params["q"] = selected["q"]
+        teams = teams.filter(name__icontains=selected["q"])
+    if selected["following"]:
+        params["following"] = "1"
         teams = teams.filter(follows__user=request.user)
     page_obj = Paginator(teams, TEAMS_PER_PAGE).get_page(request.GET.get("page"))
     standings = standings_by_team(
@@ -148,17 +150,6 @@ def team_directory(request):
         }
         for team in page_obj
     ]
-    params = QueryDict(mutable=True)
-    if sport_id is not None:
-        params["sport"] = sport_id
-    if season_id is not None:
-        params["season"] = season_id
-    if division_id is not None:
-        params["division"] = division_id
-    if query:
-        params["q"] = query
-    if following:
-        params["following"] = "1"
     return render(
         request,
         "teams/team_directory.html",
@@ -168,14 +159,8 @@ def team_directory(request):
             "sports": sports,
             "seasons": seasons,
             "divisions": divisions,
-            "selected": {
-                "sport": sport_id,
-                "season": season_id,
-                "division": division_id,
-                "q": query,
-                "following": following,
-            },
-            "querystring": params.urlencode(),
+            "selected": selected,
+            "querystring": urlencode(params),
         },
     )
 
@@ -239,15 +224,11 @@ def create_team(request):
 
 @login_required
 def team_detail(request, pk):
-    team = get_object_or_404(
-        Team.objects.select_related("captain", "season", "division", "sport"), pk=pk
+    team = visible_team(
+        request.user,
+        pk,
+        queryset=Team.objects.select_related("captain", "season", "division", "sport"),
     )
-    visible_seasons = seasons_visible_to(request.user)
-    if (
-        team.season_id is not None
-        and not visible_seasons.filter(pk=team.season_id).exists()
-    ):
-        raise Http404
     # Captain first, then players in the order they joined.
     roster = list(team.roster.select_related("player").order_by("role", "joined_at"))
     is_member = any(entry.player_id == request.user.pk for entry in roster)
@@ -272,8 +253,7 @@ def team_detail(request, pk):
         "team_stats": team_stats,
         "stat_event_types": stat_event_types,
         "player_stats": player_stats,
-        "can_view_schedule": team.season_id is not None
-        and visible_seasons.filter(pk=team.season_id).exists(),
+        "can_view_schedule": team.season_id is not None,
     }
     if is_member:
         conversation = (
@@ -292,10 +272,47 @@ def team_detail(request, pk):
         )
         if context["is_captain"]:
             context["disband_blocker"] = _disband_blocker(team, len(roster))
-            context["can_handoff"] = team.roster.filter(
-                role=Roster.Role.PLAYER, player__is_active=True
-            ).exists()
+            context["can_handoff"] = any(
+                entry.role == Roster.Role.PLAYER and entry.player.is_active
+                for entry in roster
+            )
     return render(request, "teams/team_detail.html", context)
+
+
+def _lock_season_and_team(team):
+    """Lock season before team inside the caller's transaction."""
+    season = None
+    if team.season_id:
+        season = Season.objects.select_for_update().get(pk=team.season_id)
+    return season, Team.objects.select_for_update().get(pk=team.pk)
+
+
+@transaction.atomic
+def _add_roster_player(request, team, form):
+    # Lock before validation so concurrent adds cannot both take the last spot.
+    season, _ = _lock_season_and_team(team)
+    if not form.is_valid():
+        return None
+    if season and not season.allows(SeasonAction.ADD_PLAYER):
+        form.add_error(None, "This season isn't accepting new players.")
+        return None
+
+    # TODO: Replace direct adds with an invitation and acceptance flow.
+    player = form.player
+    if player is None:
+        player, created = placeholder_for(
+            form.cleaned_data["email"], invited_by=request.user
+        )
+        if created:
+            transaction.on_commit(
+                lambda: send_invite_email_safely(request, player, team, request.user)
+            )
+    if team.season_id:
+        FreeAgentRequest.objects.filter(
+            player=player, season_id=team.season_id
+        ).delete()
+    Roster.objects.create(team=team, player=player, role=Roster.Role.PLAYER)
+    return player
 
 
 @login_required
@@ -312,42 +329,11 @@ def add_player(request, pk):
 
     form = AddPlayerForm(request.POST or None, team=team, inviter=request.user)
     if request.method == "POST":
-        with transaction.atomic():
-            season = None
-            if team.season_id:
-                season = Season.objects.select_for_update().get(pk=team.season_id)
-            # Lock the team so two adds can't both pass the roster-size check.
-            Team.objects.select_for_update().get(pk=team.pk)
-            added = form.is_valid()
-            if added and season and not season.allows(SeasonAction.ADD_PLAYER):
-                form.add_error(None, "This season isn't accepting new players.")
-                added = False
-            if added:
-                # TODO: players are added without consent; replace with an invite/accept flow later.
-                player = form.player
-                if player is None:
-                    player, created = placeholder_for(
-                        form.cleaned_data["email"], invited_by=request.user
-                    )
-                    if created:
-                        transaction.on_commit(
-                            lambda: send_invite_email_safely(
-                                request, player, team, request.user
-                            )
-                        )
-                if team.season_id:
-                    FreeAgentRequest.objects.filter(
-                        player=player, season_id=team.season_id
-                    ).delete()
-                Roster.objects.create(team=team, player=player, role=Roster.Role.PLAYER)
-        if added:
-            if player.is_active:
-                message = f"Added {display_name(player)} to {team.name}."
-            else:
-                message = (
-                    f"Added {display_name(player)} to {team.name}. They'll see the team "
-                    "when they sign up with that email."
-                )
+        player = _add_roster_player(request, team, form)
+        if player is not None:
+            message = f"Added {display_name(player)} to {team.name}."
+            if not player.is_active:
+                message += " They'll see the team when they sign up with that email."
             messages.success(request, message)
             return redirect("teams:detail", pk=team.pk)
     return render(request, "teams/add_player.html", {"form": form, "team": team})
@@ -405,9 +391,7 @@ def handoff_captain(request, pk):
     form = CaptainHandoffForm(request.POST or None, team=team)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
-            if team.season_id:
-                Season.objects.select_for_update().get(pk=team.season_id)
-            team = Team.objects.select_for_update().get(pk=team.pk)
+            _, team = _lock_season_and_team(team)
             if team.captain_id != request.user.pk:
                 raise PermissionDenied(
                     "Only the current captain can transfer captaincy."
@@ -473,10 +457,7 @@ def disband_team(request, pk):
     if team.captain_id != request.user.pk:
         raise PermissionDenied("Only the captain can delete the team.")
     with transaction.atomic():
-        # Same lock order as the roster views: season, then team.
-        if team.season_id:
-            Season.objects.select_for_update().get(pk=team.season_id)
-        team = Team.objects.select_for_update().get(pk=team.pk)
+        _, team = _lock_season_and_team(team)
         blocker = _disband_blocker(team, team.roster.count())
         if blocker is None:
             name = team.name

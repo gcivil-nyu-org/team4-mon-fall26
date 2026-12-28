@@ -418,6 +418,22 @@ def team_stat_totals(team, user):
     ]
 
 
+def _stat_totals_by(group, **filters):
+    """Count games and sum each event type by player or by team."""
+    games = dict(
+        MatchAppearance.objects.filter(**filters)
+        .values_list(group)
+        .annotate(n=Count("match", distinct=True))
+    )
+    totals = {
+        (group_id, event_type_id): total
+        for group_id, event_type_id, total in PlayerStat.objects.filter(**filters)
+        .values_list(group, "event_type_id")
+        .annotate(total=Sum("value"))
+    }
+    return games, totals
+
+
 def team_player_stats(team, user):
     """(event types, rows) for the team's leaderboard table.
 
@@ -432,26 +448,9 @@ def team_player_stats(team, user):
     roster_ids = set(
         Roster.objects.filter(team=team).values_list("player_id", flat=True)
     )
-    appearance_ids = set(
-        MatchAppearance.objects.filter(match__in=matches, team=team)
-        .values_list("player_id", flat=True)
-        .distinct()
-    )
-    player_ids = roster_ids | appearance_ids
+    game_counts, stat_sums = _stat_totals_by("player_id", match__in=matches, team=team)
+    player_ids = roster_ids.union(game_counts)
     players = get_user_model().objects.in_bulk(player_ids)
-    game_counts = dict(
-        MatchAppearance.objects.filter(match__in=matches, team=team)
-        .values_list("player_id")
-        .annotate(n=Count("match", distinct=True))
-    )
-    stat_sums = {
-        (player_id, event_type_id): total
-        for player_id, event_type_id, total in PlayerStat.objects.filter(
-            match__in=matches, team=team
-        )
-        .values_list("player_id", "event_type_id")
-        .annotate(total=Sum("value"))
-    }
     rows = [
         {
             "player": players[player_id],
@@ -490,21 +489,9 @@ def player_season_stats(player, user):
         .distinct()
     )
     team_ids = [team.pk for team in teams]
-    game_counts = dict(
-        MatchAppearance.objects.filter(
-            player=player, match__in=matches, team_id__in=team_ids
-        )
-        .values_list("team_id")
-        .annotate(n=Count("match", distinct=True))
+    game_counts, stat_sums = _stat_totals_by(
+        "team_id", player=player, match__in=matches, team_id__in=team_ids
     )
-    stat_sums = {
-        (team_id, event_type_id): total
-        for team_id, event_type_id, total in PlayerStat.objects.filter(
-            player=player, match__in=matches, team_id__in=team_ids
-        )
-        .values_list("team_id", "event_type_id")
-        .annotate(total=Sum("value"))
-    }
     types_by_sport = {}
     for event_type in EventType.objects.filter(
         sport_id__in={team.sport_id for team in teams}

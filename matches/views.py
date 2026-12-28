@@ -192,8 +192,36 @@ def cancel_match(request, pk):
     return redirect(_manage_url(match.season_id))
 
 
-def _score_match(request, match, nav_section, first_only=False):
-    """Shared save path for League Admin and scorekeeper score entry."""
+def _score_match(request, pk, *, first_only):
+    """Scorekeepers can submit once. League Admins can also correct results."""
+    match = get_object_or_404(
+        Match.objects.select_related(
+            "season", "home_team__sport", "away_team__sport", "facility"
+        ),
+        pk=pk,
+    )
+    if first_only and match.scorekeeper_id != request.user.pk:
+        raise PermissionDenied("Only the assigned scorekeeper can submit this score.")
+
+    if not match.can_change:
+        error = (
+            "Cancelled matches can't be scored."
+            if match.is_cancelled
+            else f"{match.season} isn't open or active."
+        )
+    elif first_only and match.has_result:
+        error = RESULT_ALREADY_SUBMITTED
+    elif not match.can_record_score:
+        verb = "submit" if first_only else "enter"
+        error = f"You can {verb} the score once the match starts."
+    else:
+        return _score_form(request, match, first_only)
+
+    messages.error(request, error)
+    return redirect("matches:mine" if first_only else _manage_url(match.season_id))
+
+
+def _score_form(request, match, first_only):
     sheet = MatchSheet(
         match,
         request.POST if request.method == "POST" else None,
@@ -211,7 +239,7 @@ def _score_match(request, match, nav_section, first_only=False):
             "form": sheet.score_form,
             "match": match,
             "back_url": detail_url,
-            "nav_section": nav_section,
+            "nav_section": "my_matches" if first_only else "league_setup",
         },
     )
 
@@ -220,22 +248,7 @@ def _score_match(request, match, nav_section, first_only=False):
 def record_score(request, pk):
     """League Admins enter or correct a match score. Corrections overwrite."""
     _require_league_admin(request.user)
-    match = get_object_or_404(
-        Match.objects.select_related(
-            "season", "home_team__sport", "away_team__sport", "facility"
-        ),
-        pk=pk,
-    )
-    if not match.can_change:
-        if match.is_cancelled:
-            messages.error(request, "Cancelled matches can't be scored.")
-        else:
-            messages.error(request, f"{match.season} isn't open or active.")
-        return redirect(_manage_url(match.season_id))
-    if not match.can_record_score:
-        messages.error(request, "You can enter the score once the match starts.")
-        return redirect(_manage_url(match.season_id))
-    return _score_match(request, match, "league_setup")
+    return _score_match(request, pk, first_only=False)
 
 
 @login_required
@@ -243,28 +256,7 @@ def submit_score(request, pk):
     """The assigned scorekeeper submits the result for their match."""
     if not has_role(request.user, SCOREKEEPER_ROLE):
         raise PermissionDenied("Scorekeeper access is required.")
-    match = get_object_or_404(
-        Match.objects.select_related(
-            "season", "home_team__sport", "away_team__sport", "facility"
-        ),
-        pk=pk,
-    )
-    if match.scorekeeper_id != request.user.pk:
-        raise PermissionDenied("Only the assigned scorekeeper can submit this score.")
-    if not match.can_change:
-        if match.is_cancelled:
-            messages.error(request, "Cancelled matches can't be scored.")
-        else:
-            messages.error(request, f"{match.season} isn't open or active.")
-        return redirect("matches:mine")
-    if match.has_result:
-        messages.error(request, RESULT_ALREADY_SUBMITTED)
-        return redirect("matches:mine")
-    if not match.has_started:
-        # My matches hides the button until then. A typed URL gets the same answer.
-        messages.error(request, "You can submit the score once the match starts.")
-        return redirect("matches:mine")
-    return _score_match(request, match, "my_matches", first_only=True)
+    return _score_match(request, pk, first_only=True)
 
 
 @login_required

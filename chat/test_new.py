@@ -1,9 +1,11 @@
+from django.http import QueryDict
 from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import PendingAccount
 
-from .factories import make_team, make_user
+from .factories import add_player, make_team, make_user
+from .forms import NewConversationForm
 from .models import Block, Conversation
 
 
@@ -89,6 +91,31 @@ class StartChatTests(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(self.url, {"q": "be", "to": [friend.pk]})
         self.assertContains(response, f'name="to" value="{friend.pk}" type="hidden"')
+
+    def test_shared_team_labels_for_results_and_picks(self):
+        friend = make_user("bea", first_name="Bea")
+        add_player(self.team, friend)
+        make_team(friend, name="A private team")
+        self.client.force_login(self.user)
+        response = self.client.get(self.url, {"q": "bea", "to": friend.pk})
+        for key in ("chosen", "results"):
+            self.assertEqual(response.context[key][0].shared_team, self.team.name)
+
+    def test_recipient_validation_fetches_only_one_batch_in_selection_order(self):
+        bea, cal = make_user("bea"), make_user("cal")
+        data = QueryDict(mutable=True)
+        data.setlist("to", [cal.pk, self.user.pk, bea.pk, cal.pk])
+        form = NewConversationForm(self.user, data)
+        with self.assertNumQueries(1):
+            self.assertTrue(form.is_valid())
+        self.assertEqual(form.cleaned_data["people"], [cal, bea])
+
+    def test_mixed_picks_keep_valid_people_without_redirecting(self):
+        friend = make_user("bea")
+        self.client.force_login(self.user)
+        response = self.client.get(self.url, {"to": [friend.pk, "bad", 2**80]})
+        self.assertEqual(response.context["chosen"], [friend])
+        self.assertTrue(response.context["has_bad"])
 
     def test_post_one_person_makes_direct(self):
         friend = make_user("bea")

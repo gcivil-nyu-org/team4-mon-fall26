@@ -1,5 +1,4 @@
 from django.contrib import messages as django_messages
-from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
@@ -12,7 +11,7 @@ from accounts.roles import LEAGUE_ADMIN_ROLE, has_role
 from forums.views import _report_form
 from teams.models import Roster, Team
 
-from .forms import MessageForm, NewConversationForm
+from .forms import MessageForm, NewConversationForm, selected_people
 from .inbox import (
     blockable_users,
     can_post,
@@ -24,7 +23,6 @@ from .inbox import (
     mark_read,
     open_direct,
     other_member,
-    reachable_users,
     retry_after_minutes,
     search_people,
     start_group,
@@ -192,43 +190,42 @@ def team_thread_redirect(request, team_pk):
 
 @login_required
 def new_conversation(request):
-    form = NewConversationForm(request.user)
+    is_post = request.method == "POST"
+    form = NewConversationForm(request.user, request.POST if is_post else None)
+    if form.is_valid():
+        people = form.cleaned_data["people"]
+        if len(people) == 1:
+            chat, created = open_direct(request.user, people[0])
+            if not created:
+                return redirect("chat:conversation", pk=chat.pk)
+        else:
+            chat = None
+
+        decision = consume_new_conversation(request.user)
+        if decision.allowed:
+            if chat is None:
+                chat = start_group(
+                    request.user, people, title=form.cleaned_data["title"]
+                )
+            return redirect("chat:conversation", pk=chat.pk)
+        if chat is not None:
+            chat.delete()
+        form.add_error(None, _limit_message(decision.retry_after))
+
+    chosen, has_bad = selected_people(
+        request.user, request.POST if is_post else request.GET
+    )
+    chosen.sort(key=lambda person: (person.first_name, person.last_name))
     # PostgreSQL rejects NUL in text, so drop it instead of a 500 (#295).
     query = (request.GET.get("q") or "").replace("\x00", "").strip()
-    results = search_people(request.user, query) if query else []
-    chosen, has_bad = _chosen_people(request)
     if request.method == "GET" and not query and len(chosen) == 1 and not has_bad:
         existing = Conversation.objects.filter(
             direct_key=Conversation.direct_key_for(request.user, chosen[0])
         ).first()
         if existing is not None and can_view(request.user, existing):
             return redirect("chat:conversation", pk=existing.pk)
-    if request.method == "POST":
-        form = NewConversationForm(request.user, request.POST)
-        if form.is_valid():
-            people = form.cleaned_data["people"]
-            if len(people) == 1:
-                chat, created = open_direct(request.user, people[0])
-                if not created:
-                    return redirect("chat:conversation", pk=chat.pk)
-                decision = consume_new_conversation(request.user)
-                if decision.allowed:
-                    return redirect("chat:conversation", pk=chat.pk)
-                chat.delete()
-                form.add_error(None, _limit_message(decision.retry_after))
-            else:
-                decision = consume_new_conversation(request.user)
-                if decision.allowed:
-                    chat = start_group(
-                        request.user,
-                        people,
-                        title=form.cleaned_data.get("title", ""),
-                    )
-                    return redirect("chat:conversation", pk=chat.pk)
-                form.add_error(None, _limit_message(decision.retry_after))
-        chosen, has_bad = _chosen_people(request, form)
-    _attach_shared_teams(request.user, results)
-    _attach_shared_teams(request.user, chosen)
+    results = search_people(request.user, query)
+    _attach_shared_teams(request.user, results + chosen)
     return render(
         request,
         "chat/new.html",
@@ -249,53 +246,16 @@ def _limit_message(retry_after):
     )
 
 
-def _chosen_people(request, form=None):
-    """The valid people picked so far, plus whether any pick was bad."""
-    if request.method == "POST" and form is not None and form.is_valid():
-        return list(form.cleaned_data["people"]), False
-    data = request.POST if request.method == "POST" else request.GET
-    raw_values = data.getlist("to") if hasattr(data, "getlist") else []
-    reachable = set(reachable_users(request.user).values_list("pk", flat=True))
-    User = get_user_model()
-    chosen, seen, has_bad = [], set(), False
-    for raw in raw_values:
-        pk = _int_or_none(raw)
-        if pk is None:
-            has_bad = True
-            continue
-        if pk in seen:
-            continue
-        seen.add(pk)
-        if pk == request.user.pk or pk not in reachable:
-            has_bad = True
-            continue
-        chosen.append(User.objects.get(pk=pk))
-    chosen.sort(key=lambda person: (person.first_name or "", person.last_name or ""))
-    return chosen, has_bad
-
-
 def _attach_shared_teams(user, people):
     """Name one team the viewer shares with each person, when there is one."""
-    people = list(people)
-    if not people:
-        return
-    viewer_teams = set(
-        Roster.objects.filter(player=user).values_list("team_id", flat=True)
-    )
-    if not viewer_teams:
-        for person in people:
-            person.shared_team = ""
-        return
     shared = {}
     memberships = (
-        Roster.objects.filter(
-            player__in=[person.pk for person in people], team_id__in=viewer_teams
-        )
-        .select_related("team")
+        Roster.objects.filter(player__in=people, team__roster__player=user)
         .order_by("team__name")
+        .values_list("player_id", "team__name")
     )
-    for membership in memberships:
-        shared.setdefault(membership.player_id, membership.team.name)
+    for player_id, name in memberships:
+        shared.setdefault(player_id, name)
     for person in people:
         person.shared_team = shared.get(person.pk, "")
 
