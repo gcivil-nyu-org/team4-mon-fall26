@@ -10,10 +10,9 @@ from dataclasses import dataclass
 from django.contrib.auth import get_user_model
 from django.db.models import Count
 
-from profiles.models import PlayerProfile
 from teams.models import Sport, Team
 
-from .leaderboards import player_leaderboards
+from .leaderboards import player_leaderboards, public_players
 from .models import MatchAppearance
 from .mvp import season_mvps
 from .standings import compute_standings, counted_matches
@@ -67,10 +66,8 @@ def iron_players(season):
     for home_id, away_id in matches.values_list("home_team_id", "away_team_id"):
         team_games[home_id] += 1
         team_games[away_id] += 1
-    hidden = PlayerProfile.objects.filter(show_on_leaderboards=False).values("user_id")
     played = (
-        MatchAppearance.objects.filter(match__in=matches)
-        .exclude(player_id__in=hidden)
+        MatchAppearance.objects.filter(public_players(), match__in=matches)
         .values_list("team_id", "player_id")
         .annotate(n=Count("match", distinct=True))
     )

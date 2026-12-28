@@ -48,6 +48,14 @@ class ModerationQueueTests(TestCase):
         self.assertContains(response, "Flagged post")
         self.assertNotContains(response, "Fine post")
 
+    def test_chat_rejects_the_public_post_delete_action(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(self.moderate_url(), {"action": "delete"})
+        self.assertRedirects(response, self.queue_url())
+        self.flagged.refresh_from_db()
+        self.assertTrue(self.flagged.is_flagged)
+        self.assertFalse(self.flagged.is_hidden)
+
     def test_admin_dismiss_keeps_message(self):
         self.client.force_login(self.admin)
         response = self.client.post(self.moderate_url(), {"action": "dismiss"})

@@ -8,93 +8,45 @@
   </div>
 
   <div class="row row-cards">
-    <div class="col-sm-6 col-lg-4">
-      <div class="card card-link card-link-pop h-100">
-        <div class="card-body d-flex align-items-center gap-3">
-          <div class="avatar avatar-md rounded bg-primary-lt"><i aria-hidden="true" class="ti ti-calendar-event"></i></div>
-          <div class="min-w-0">
-            <a class="stretched-link text-reset fw-semibold d-block" href="{% url 'teams:manage_seasons' %}">Seasons</a>
-            <div class="small text-secondary"><span class="pn-num">{{ counts.seasons }}</span> season{{ counts.seasons|pluralize }}</div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="col-sm-6 col-lg-4">
-      <div class="card card-link card-link-pop h-100">
-        <div class="card-body d-flex align-items-center gap-3">
-          <div class="avatar avatar-md rounded bg-primary-lt"><i aria-hidden="true" class="ti ti-trophy"></i></div>
-          <div class="min-w-0">
-            <a class="stretched-link text-reset fw-semibold d-block" href="{% url 'teams:manage_sports' %}">Sports</a>
-            <div class="small text-secondary"><span class="pn-num">{{ counts.sports }}</span> sport{{ counts.sports|pluralize }}</div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="col-sm-6 col-lg-4">
-      <div class="card card-link card-link-pop h-100">
-        <div class="card-body d-flex align-items-center gap-3">
-          <div class="avatar avatar-md rounded bg-primary-lt"><i aria-hidden="true" class="ti ti-tags"></i></div>
-          <div class="min-w-0">
-            <a class="stretched-link text-reset fw-semibold d-block" href="{% url 'teams:manage_event_types' %}">Event types</a>
-            <div class="small text-secondary"><span class="pn-num">{{ counts.event_types }}</span> event type{{ counts.event_types|pluralize }}</div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="col-sm-6 col-lg-4">
-      <div class="card card-link card-link-pop h-100">
-        <div class="card-body d-flex align-items-center gap-3">
-          <div class="avatar avatar-md rounded bg-primary-lt"><i aria-hidden="true" class="ti ti-category"></i></div>
-          <div class="min-w-0">
-            <a class="stretched-link text-reset fw-semibold d-block" href="{% url 'teams:manage_divisions' %}">Divisions</a>
-            <div class="small text-secondary"><span class="pn-num">{{ counts.divisions }}</span> division{{ counts.divisions|pluralize }}</div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="col-sm-6 col-lg-4">
-      <div class="card card-link card-link-pop h-100">
-        <div class="card-body d-flex align-items-center gap-3">
-          <div class="avatar avatar-md rounded bg-primary-lt"><i aria-hidden="true" class="ti ti-arrows-shuffle"></i></div>
-          <div class="min-w-0">
-            <a class="stretched-link text-reset fw-semibold d-block" href="{% url 'teams:manage_free_agents' %}">Placement</a>
-            <div class="small text-secondary"><span class="pn-num">{{ counts.waiting_requests }}</span> request{{ counts.waiting_requests|pluralize }} waiting</div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="col-sm-6 col-lg-4">
-      <div class="card card-link card-link-pop h-100">
-        <div class="card-body d-flex align-items-center gap-3">
-          <div class="avatar avatar-md rounded bg-primary-lt"><i aria-hidden="true" class="ti ti-ball-football"></i></div>
-          <div class="min-w-0">
-            <a class="stretched-link text-reset fw-semibold d-block" href="{% url 'matches:manage' %}">Matches</a>
-            <div class="small text-secondary"><span class="pn-num">{{ counts.upcoming_matches }}</span> upcoming match{{ counts.upcoming_matches|pluralize:"es" }}</div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="col-sm-6 col-lg-4">
-      <div class="card card-link card-link-pop h-100">
-        <div class="card-body d-flex align-items-center gap-3">
-          <div class="avatar avatar-md rounded bg-primary-lt"><i aria-hidden="true" class="ti ti-map-pin"></i></div>
-          <div class="min-w-0">
-            <a class="stretched-link text-reset fw-semibold d-block" href="{% url 'facilities:manage' %}">Facilities</a>
-            <div class="small text-secondary"><span class="pn-num">{{ counts.facilities }}</span> facilit{{ counts.facilities|pluralize:"y,ies" }}</div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="col-sm-6 col-lg-4">
-      <div class="card card-link card-link-pop h-100">
-        <div class="card-body d-flex align-items-center gap-3">
-          <div class="avatar avatar-md rounded bg-primary-lt"><i aria-hidden="true" class="ti ti-shield-check"></i></div>
-          <div class="min-w-0">
-            <a class="stretched-link text-reset fw-semibold d-block" href="{% url 'accounts:roles' %}">Roles</a>
-            <div class="small text-secondary"><span class="pn-num">{{ counts.league_admins }}</span> League Admin{{ counts.league_admins|pluralize }} · <span class="pn-num">{{ counts.scorekeepers }}</span> Scorekeeper{{ counts.scorekeepers|pluralize }}</div>
+    {% with route="teams:manage_seasons" icon="calendar-event" title="Seasons" count=counts.seasons unit="season" %}
+      {% partial setup_card %}
+    {% endwith %}
+    {% with route="teams:manage_sports" icon="trophy" title="Sports" count=counts.sports unit="sport" %}
+      {% partial setup_card %}
+    {% endwith %}
+    {% with route="teams:manage_event_types" icon="tags" title="Event types" count=counts.event_types unit="event type" %}
+      {% partial setup_card %}
+    {% endwith %}
+    {% with route="teams:manage_divisions" icon="category" title="Divisions" count=counts.divisions unit="division" %}
+      {% partial setup_card %}
+    {% endwith %}
+    {% with route="teams:manage_free_agents" icon="arrows-shuffle" title="Placement" count=counts.waiting_requests unit="request" suffix=" waiting" %}
+      {% partial setup_card %}
+    {% endwith %}
+    {% with route="matches:manage" icon="ball-football" title="Matches" count=counts.upcoming_matches unit="upcoming match" plural="upcoming matches" %}
+      {% partial setup_card %}
+    {% endwith %}
+    {% with route="facilities:manage" icon="map-pin" title="Facilities" count=counts.facilities unit="facility" plural="facilities" %}
+      {% partial setup_card %}
+    {% endwith %}
+    {% with route="accounts:roles" icon="shield-check" title="Roles" count=counts.league_admins unit="League Admin" show_roles=True %}
+      {% partial setup_card %}
+    {% endwith %}
+  </div>
+{% endblock %}
+
+{% partialdef setup_card %}
+  <div class="col-sm-6 col-lg-4">
+    <div class="card card-link card-link-pop h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="avatar avatar-md rounded bg-primary-lt"><i aria-hidden="true" class="ti ti-{{ icon }}"></i></div>
+        <div class="min-w-0">
+          <a class="stretched-link text-reset fw-semibold d-block" href="{% url route %}">{{ title }}</a>
+          <div class="small text-secondary">
+            <span class="pn-num">{{ count }}</span> {% if plural and count != 1 %}{{ plural }}{% else %}{{ unit }}{{ count|pluralize }}{% endif %}{{ suffix }}{% if show_roles %} · <span class="pn-num">{{ counts.scorekeepers }}</span> Scorekeeper{{ counts.scorekeepers|pluralize }}{% endif %}
           </div>
         </div>
       </div>
     </div>
   </div>
-{% endblock %}
+{% endpartialdef %}

@@ -1,4 +1,4 @@
-{# One assigned match on My matches. Needs `match`. Pass primary=True for the page's one primary button. #}
+{# One assigned match on My matches. Needs `match`. Only the first row in Needs a score gets the primary button. #}
 {# The time is the row's one stretched link, except in a draft season: players get a 404 on that match page. #}
 <div class="list-group-item d-flex flex-wrap align-items-center gap-3{% if match.season.state != "draft" %} position-relative pn-row-link{% endif %}">
   <div class="flex-fill min-w-0">
@@ -12,6 +12,6 @@
   {% elif not match.can_change %}
     <span class="badge bg-secondary-lt flex-shrink-0">Season closed</span>
   {% elif match.can_submit_score %}
-    <a class="btn btn-sm {% if primary %}btn-primary{% else %}btn-outline-secondary{% endif %} flex-shrink-0" href="{% url 'matches:submit_score' match.pk %}">Submit score</a>
+    <a class="btn btn-sm {% if needs_score and forloop.first %}btn-primary{% else %}btn-outline-secondary{% endif %} flex-shrink-0" href="{% url 'matches:submit_score' match.pk %}">Submit score</a>
   {% endif %}
 </div>

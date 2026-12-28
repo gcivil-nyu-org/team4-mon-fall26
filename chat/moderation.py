@@ -1,5 +1,10 @@
-"""What the moderation queue lists, shared with the League Admin overview."""
+"""Reports and moderation for chat messages, forum posts and match comments."""
 
+from django.contrib import messages
+from django.shortcuts import redirect, render
+
+from audit.models import AuditLog
+from forums.forms import ReportReasonForm
 from forums.selectors import flagged_replies, flagged_topics
 from matches.models import MatchComment
 
@@ -47,3 +52,72 @@ def queue_label(conversation):
     if conversation.kind == Conversation.Kind.DIRECT:
         return "Direct message"
     return f"Group: {conversation_label(conversation, None)}"
+
+
+def delete_post(request, instance):
+    """Delete a topic, reply or match comment for a League Admin and write the audit row.
+
+    Forum posts are not audit-watched models, so each admin delete logs here.
+    """
+    AuditLog.objects.create(
+        actor=request.user,
+        action=AuditLog.Action.DELETED,
+        object_type=type(instance).__name__,
+        object_id=str(instance.pk),
+        object_repr=str(instance)[:200],
+    )
+    instance.delete()
+
+
+def report_form(request, instance, label, return_url):
+    if instance.author_id == request.user.pk:
+        messages.error(request, "You can't report your own post.")
+        return redirect(return_url)
+    if instance.is_flagged:
+        messages.info(request, f"This {label.lower()} is already reported.")
+        return redirect(return_url)
+
+    form = ReportReasonForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        instance.is_flagged = True
+        instance.report_reason = form.cleaned_data["reason"]
+        instance.save(update_fields=["is_flagged", "report_reason"])
+        messages.success(request, f"{label} reported for League Admin review.")
+        return redirect(return_url)
+
+    return render(
+        request,
+        "reports/report.html",
+        {
+            "form": form,
+            "content_type": label.lower(),
+            "content_author": instance.author,
+            "content_title": getattr(instance, "title", ""),
+            "content_body": instance.body,
+            "cancel_url": return_url,
+        },
+    )
+
+
+def moderate(request, instance, label):
+    """Preserve hidden chat history. Public posts can be deleted with an audit row."""
+    action = request.POST.get("action")
+    is_message = isinstance(instance, Message)
+    if action == "dismiss" or (is_message and action == "hide"):
+        fields = ["is_flagged", "report_reason"]
+        instance.is_flagged = False
+        instance.report_reason = ""
+        result = "Report dismissed."
+        if action == "hide":
+            instance.is_hidden = True
+            fields.append("is_hidden")
+            result = f"Message hidden from {queue_label(instance.conversation)}."
+        instance.save(update_fields=fields)
+        messages.success(request, result)
+    elif not is_message and action == "delete":
+        delete_post(request, instance)
+        messages.success(request, f"{label} deleted.")
+    else:
+        choice = "hide" if is_message else "delete"
+        messages.error(request, f"Choose dismiss or {choice}.")
+    return redirect("chat:moderation_queue")

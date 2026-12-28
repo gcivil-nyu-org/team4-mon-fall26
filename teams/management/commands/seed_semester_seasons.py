@@ -34,7 +34,7 @@ from teams.semesters import (  # noqa: F401 (tests import these from here)
     Semester,
     current_semester,
     next_semester,
-    parse_date,
+    add_today_argument,
     semesters_in_year,
 )
 
@@ -43,11 +43,7 @@ class Command(BaseCommand):
     help = "Create this and next semester's season for every sport, if missing."
 
     def add_arguments(self, parser):
-        parser.add_argument(
-            "--today",
-            type=parse_date,
-            help="Use this date (YYYY-MM-DD) as today. For tests and local checks.",
-        )
+        add_today_argument(parser)
 
     def handle(self, *args, **options):
         today = options["today"] or datetime.date.today()

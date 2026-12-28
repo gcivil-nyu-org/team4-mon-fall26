@@ -1,13 +1,12 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.roles import LEAGUE_ADMIN_ROLE, has_role
+from accounts.roles import require_league_admin
 from matches.schedule import player_schedule
 from matches.standings import dashboard_standings, team_records, total_record
 from teams.models import Roster
@@ -69,16 +68,10 @@ def health(request):
     return HttpResponse("ok", content_type="text/plain")
 
 
-def _require_league_admin(user):
-    """Same gate as teams.views: League Admins and superusers only."""
-    if not (user.is_superuser or has_role(user, LEAGUE_ADMIN_ROLE)):
-        raise PermissionDenied("League Admin access is required.")
-
-
 @login_required
 def overview(request):
     """League Admin overview: what needs attention, plus links to every admin page."""
-    _require_league_admin(request.user)
+    require_league_admin(request.user)
     context = overview_context(timezone.now())
     context["nav_section"] = "overview"
     return render(request, "core/overview.html", context)

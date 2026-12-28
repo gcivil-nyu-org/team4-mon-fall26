@@ -37,7 +37,7 @@ See also: [[overview]], [[migrations]], [[gotchas]], [[decisions]].
 
 > **Warning:** Migrations run on real data. A failed `migrate` fails the deploy ([DATABASE.md](../../DATABASE.md)). Read [[migrations]] first if the PR has a migration.
 
-11. Travis builds the push to `testing`. When both jobs pass, the SQLite job runs `ruby .travis/deploy-testing.rb`.
+11. Travis builds the push to `testing`. The SQLite job runs `ruby .travis/deploy-testing.rb`.
 12. The script deploys to `playnyu-test` in `us-east-2`. It skips the deploy when `testing` has a newer commit.
 13. The script retries while the environment is not Ready. It tries up to 31 times, 10 seconds apart.
 14. Elastic Beanstalk runs the `container_commands` in `.ebextensions/django.config`, in key order:

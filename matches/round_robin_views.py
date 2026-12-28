@@ -9,11 +9,11 @@ from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
+from accounts.roles import require_league_admin
 from facilities.models import Facility
 from teams.forms import SeasonFieldsMixin
 from teams.models import Division, Season
 from teams.season_rules import SeasonAction
-from teams.views import _require_league_admin
 
 from .round_robin import create_planned_matches, plan_round_robin
 
@@ -113,7 +113,7 @@ def round_robin(request):
     confirm, and the confirm value must match that plan, so nothing the
     browser sends decides which matches are created.
     """
-    _require_league_admin(request.user)
+    require_league_admin(request.user)
     initial = {}
     if request.GET.get("season", "").isdecimal():
         initial["season"] = request.GET["season"]

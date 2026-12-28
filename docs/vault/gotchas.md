@@ -2,6 +2,11 @@
 
 Non-obvious traps. Format: problem -> cause -> fix. Newest first.
 
+- **2026-12-28 | Demo teams have no matches**
+  - **Problem:** The local demo league creates teams without scheduling games.
+  - **Cause:** `seed_demo_league` skips matches when no facility is active.
+  - **Fix:** Run `seed_facilities` before seeding the demo league. See [[playbooks/local-and-seed]].
+
 - **2026-12-02 | Testing deploy fails while Elastic Beanstalk is busy**
   - **Problem:** A Travis deploy to `playnyu-test` fails, or deploys an old build.
   - **Cause:** Elastic Beanstalk rejects an update until the environment is Ready. Merges close together queue stale builds.
